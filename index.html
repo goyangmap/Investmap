@@ -256,6 +256,7 @@ body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
         <button data-act="layers" id="btnLay" aria-label="참고 레이어">레이어</button>
         <button data-act="cad" id="btnCad" aria-pressed="false" aria-label="연속지적도 켜기/끄기">지적</button>
         <button data-act="basemap" id="btnBase" aria-label="배경지도 바꾸기">위성</button>
+        <button data-act="ptStyle" id="btnPts" aria-label="점 라벨·모양·색 바꾸기">점 표시</button>
         <button data-act="lbl" id="btnLbl" aria-pressed="true" aria-label="지번 라벨 켜기/끄기">지번</button>
       </div>
       <button id="addPt" data-act="addStart">＋ 점 추가</button>
@@ -582,6 +583,24 @@ function getTile(b,z,x,y){
   M.tiles.set(k,t);
   if(M.tiles.size>500){const it=M.tiles.keys();for(let i=0;i<100;i++)M.tiles.delete(it.next().value)}
   return t}
+/* 점 표시 설정(라벨 기준·색·모양·크기). 업무(레이어)마다 따로 저장한다 */
+const SHAPES={circle:'원',square:'네모',triangle:'세모',diamond:'마름모',star:'별'};
+const SYM_COLORS=['#d1431a','#e0a13c','#2b7a4b','#2b6fe0','#8a3ffc','#c2185b','#111111','#ffffff'];
+function styleOf(L){const s=(L&&L.style)||{};return {label:s.label||'name',color:s.color||null,shape:SHAPES[s.shape]?s.shape:'circle',size:[.75,1,1.4].includes(s.size)?s.size:1}}
+function labelOf(f){
+  const L=S.layer,k=styleOf(L).label;
+  if(k==='none')return '';
+  if(k==='no')return String(f.i+1);
+  if(k.startsWith('f:')){const v=valOf(f,k.slice(2));return v||f.name}
+  if(k.startsWith('u:')){const v=uvOf(f.i)[k.slice(2)];return v||f.name}
+  return f.name}
+function symPath(c,x,y,r,shape){
+  c.beginPath();
+  if(shape==='square'){c.rect(x-r*.85,y-r*.85,r*1.7,r*1.7)}
+  else if(shape==='triangle'){c.moveTo(x,y-r*1.1);c.lineTo(x+r*1.05,y+r*.8);c.lineTo(x-r*1.05,y+r*.8);c.closePath()}
+  else if(shape==='diamond'){c.moveTo(x,y-r*1.2);c.lineTo(x+r*1.1,y);c.lineTo(x,y+r*1.2);c.lineTo(x-r*1.1,y);c.closePath()}
+  else if(shape==='star'){for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rr=k%2?r*.5:r*1.25;k?c.lineTo(x+rr*Math.cos(a),y+rr*Math.sin(a)):c.moveTo(x+rr*Math.cos(a),y+rr*Math.sin(a))}c.closePath()}
+  else c.arc(x,y,r,0,7)}
 function stateColor(f){return f.added?'#8a3ffc':hasData(f.i)||f.moved?M.col.ok:M.col.mark}
 function niceScale(){
   const mpp=40075016.686*Math.cos(M.cy>0?(Math.atan(Math.sinh(Math.PI*(1-2*M.cy)))):0)/SC();
@@ -613,17 +632,19 @@ function draw(){
   if(L){
     const showLabel=M.z>=16||L.features.length<=30;
     c.font='700 12px '+(M.col.font||'sans-serif');c.textBaseline='middle';c.lineJoin='round';
-    let selF=null;
+    let selF=null;const SY=styleOf(L);
     for(const f of L.features){
       const x=sx(f.wx),y=sy(f.wy);if(x<-30||y<-30||x>w+30||y>h+30)continue;
       if(f.i===S.sel){selF=f;continue}
       if(f.deleted){c.beginPath();c.moveTo(x-6,y-6);c.lineTo(x+6,y+6);c.moveTo(x+6,y-6);c.lineTo(x-6,y+6);c.lineWidth=5;c.strokeStyle=M.col.surf;c.stroke();c.lineWidth=2.5;c.strokeStyle=M.col.mark;c.stroke();continue}
-      c.beginPath();c.arc(x,y,L.features.length>3000?4:8,0,7);c.fillStyle=stateColor(f);c.fill();c.lineWidth=2;c.strokeStyle=M.col.surf;c.stroke();
-      if(showLabel){c.lineWidth=3.5;c.strokeStyle=M.col.surf;c.strokeText(f.name,x+13,y);c.fillStyle=M.col.ink;c.fillText(f.name,x+13,y)}}
+      const R=(L.features.length>3000?4:8)*SY.size,custom=SY.color&&!f.added;
+      symPath(c,x,y,R,SY.shape);c.fillStyle=custom?SY.color:stateColor(f);c.fill();c.lineWidth=2;c.strokeStyle=(custom&&SY.color.toLowerCase()==='#ffffff')?'#555':M.col.surf;c.stroke();
+      if(custom&&(hasData(f.i)||f.moved)){c.beginPath();c.arc(x,y,Math.max(2,R*.32),0,7);c.fillStyle=SY.color.toLowerCase()==='#ffffff'?'#2b7a4b':'#fff';c.fill()}
+      if(showLabel&&SY.label!=='none'){const t=labelOf(f);if(t){c.lineWidth=3.5;c.strokeStyle=M.col.surf;c.strokeText(t,x+R+5,y);c.fillStyle=M.col.ink;c.fillText(t,x+R+5,y)}}}
     if(selF){const x=sx(selF.wx),y=sy(selF.wy);
       c.beginPath();c.arc(x,y,17,0,7);c.fillStyle=M.col.acc;c.globalAlpha=.25;c.fill();c.globalAlpha=1;
       c.beginPath();c.arc(x,y,10,0,7);c.fillStyle=M.col.acc;c.fill();c.lineWidth=3;c.strokeStyle=M.col.surf;c.stroke();
-      c.lineWidth=3.5;c.strokeStyle=M.col.surf;c.strokeText(selF.name,x+16,y);c.fillStyle=M.col.ink;c.fillText(selF.name,x+16,y)}}
+      const st=labelOf(selF)||selF.name;c.lineWidth=3.5;c.strokeStyle=M.col.surf;c.strokeText(st,x+16,y);c.fillStyle=M.col.ink;c.fillText(st,x+16,y)}}
   if(S.loc){
     const wx=(S.loc.lng+180)/360,s=Math.sin(S.loc.lat*Math.PI/180),wy=0.5-Math.log((1+s)/(1-s))/(4*Math.PI),x=sx(wx),y=sy(wy);
     const mpp=40075016.686*Math.cos(S.loc.lat*Math.PI/180)/SC(),ar=Math.min(S.loc.acc/mpp,200);
@@ -1942,6 +1963,29 @@ function resultXlsx(L,list,mark){
   const ki=head.indexOf('작업구분');
   return makeXlsx(L.name,head,data,mark?(ri,c)=>{const f=list[ri];return f.added||(c<orig.length&&hasOwn(editsOf(f.i),orig[c]))||(c===ki&&isChanged(f))}:null)}
 
+/* ================= 점 표시 설정 ================= */
+function openPtStyle(){
+  const L=S.layer;if(!L){toast('먼저 조사점을 불러와 주세요');return}
+  const s=styleOf(L),opts=[['name','장소명 (기본)'],['no','번호'],['none','표시 안 함']];
+  (L.fields||[]).forEach(k=>{if(k!==L.nameField)opts.push(['f:'+k,'필드: '+k])});
+  userFields(L).forEach(u=>opts.push(['u:'+u.id,'입력항목: '+u.name]));
+  const sw=SYM_COLORS.map(c=>`<button class="sw" data-act="psColor" data-c="${c}" aria-pressed="${s.color===c}" aria-label="색 ${c}" style="background:${c};${c==='#ffffff'?'border:1px solid #888;':''}"></button>`).join('');
+  openModal(`<div class="dlg"><h2>점 표시 설정</h2>
+  <p class="muted">지도에 보이는 조사점의 글자·색·모양을 바꿉니다. 원본 데이터와 엑셀 내보내기에는 영향이 없습니다.</p>
+  <div class="field"><label for="psLabel">라벨(지도에 표시할 글자)</label><select id="psLabel">${opts.map(([v,t])=>`<option value="${esc(v)}" ${v===s.label?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
+  <div class="field"><label>모양</label><div class="seg">${Object.entries(SHAPES).map(([k,t])=>`<button data-act="psShape" data-v="${k}" aria-pressed="${k===s.shape}">${t}</button>`).join('')}</div></div>
+  <div class="field"><label>크기</label><div class="seg">${[[.75,'작게'],[1,'보통'],[1.4,'크게']].map(([k,t])=>`<button data-act="psSize" data-v="${k}" aria-pressed="${k===s.size}">${t}</button>`).join('')}</div></div>
+  <div class="field"><label>색</label><div class="seg"><button data-act="psColor" data-c="" aria-pressed="${!s.color}">상태별 자동</button></div>
+  <div class="grp" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0">${sw}<input type="color" id="psCustom" value="${s.color||'#d1431a'}" aria-label="직접 고르기" style="width:44px;height:36px;padding:0"></div>
+  <p class="muted" style="font-size:12px">상태별 자동: 미기록 회청색 · 기록 있음 초록 · 새 점 보라. 색을 직접 고르면 모든 점이 그 색이 되고, 기록이 있는 점은 가운데 점으로 표시됩니다.</p></div>
+  <div class="row"><button class="btn" data-act="psReset">기본값</button><button class="btn ok" data-act="close">닫기</button></div></div>`)}
+function setPtStyle(patch,reopen){
+  const L=S.layer;if(!L)return;
+  L.style=Object.assign({},styleOf(L),patch);saveLayer(true);requestDraw();if(S.tab==='list')renderList();if(reopen)openPtStyle()}
+document.addEventListener('change',e=>{
+  if(e.target&&e.target.id==='psLabel')setPtStyle({label:e.target.value});
+  if(e.target&&e.target.id==='psCustom')setPtStyle({color:e.target.value},true)});
+
 /* ================= 클릭 처리 ================= */
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
@@ -1985,6 +2029,11 @@ document.addEventListener('click',async e=>{
         await loadProject([...S.projs].sort((a,b2)=>(b2.updated||0)-(a.updated||0))[0].id);refreshAll();fit()}
       renderProjects();toast('업무를 삭제했습니다');break}
     case 'layers':openLayers();break;
+    case 'ptStyle':openPtStyle();break;
+    case 'psShape':setPtStyle({shape:b.dataset.v},true);break;
+    case 'psSize':setPtStyle({size:+b.dataset.v},true);break;
+    case 'psColor':setPtStyle({color:b.dataset.c||null},true);break;
+    case 'psReset':if(S.layer){S.layer.style=null;saveLayer(true);requestDraw();openPtStyle()}break;
     case 'pickLay':$('#layIn').click();break;
     case 'layGo':layGo(b);break;
     case 'layZoom':{const L=S.layers.find(l=>l.id===b.dataset.id);if(L){const bx=layerBox(L);closeModal();zoomToBox(bx);toast('레이어 위치로 이동했습니다. 필지가 안 보이면 더 확대하세요',2400)}break}
