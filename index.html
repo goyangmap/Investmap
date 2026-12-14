@@ -1,4 +1,6 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c2320" media="(prefers-color-scheme: dark)"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="현장조사"><title>현장조사 노트</title>
+<!doctype html>
+<!-- 현장조사 노트 | 제작·관리: 고양시 토지정보과 공간정보팀 | 앱 사용 중 오류·개선 요청은 고양시 토지정보과 공간정보팀으로 문의해 주세요. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="author" content="고양시 토지정보과 공간정보팀"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c2320" media="(prefers-color-scheme: dark)"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="현장조사"><title>현장조사 노트</title>
 <style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
 <style>
 /* Layout: full-height field app. Top bar, map/list stage with a bottom sheet for the selected place, bottom tab bar.
@@ -665,8 +667,9 @@ function draw(){
     c.lineWidth=2;c.strokeStyle=M.col.ink;c.beginPath();c.moveTo(bx,by-4);c.lineTo(bx,by);c.lineTo(bx+sc.px,by);c.lineTo(bx+sc.px,by-4);c.stroke();
     const lab=sc.m>=1000?(sc.m/1000)+' km':sc.m+' m';c.lineWidth=3;c.strokeStyle=M.col.surf;c.strokeText(lab,bx,by-8);c.fillStyle=M.col.ink;c.fillText(lab,bx,by-8)}
   if(S.cad&&S.vkey&&tz<14){c.font='700 12px '+(M.col.font||'sans-serif');c.textAlign='center';c.lineWidth=3.5;c.strokeStyle=M.col.surf;c.strokeText('지적도는 더 확대하면 보입니다',w/2-24,24);c.fillStyle=M.col.ink;c.fillText('지적도는 더 확대하면 보입니다',w/2-24,24);c.textAlign='left';c.font='500 11px '+(M.col.font||'sans-serif')}
-  if(S.cad&&S.vkey&&M.cOk>0){c.textAlign='right';c.lineWidth=3;c.strokeStyle=M.col.surf;c.strokeText('지적: 브이월드',w-8,h-22);c.fillStyle=M.col.ink;c.fillText('지적: 브이월드',w-8,h-22);c.textAlign='left'}
-  if(M.oks>0){const at=base.attr;c.textAlign='right';c.lineWidth=3;c.strokeStyle=M.col.surf;c.strokeText(at,w-8,h-8);c.fillStyle=M.col.ink;c.fillText(at,w-8,h-8);c.textAlign='left'}}
+  if(S.cad&&S.vkey&&M.cOk>0){c.textAlign='right';c.lineWidth=3;c.strokeStyle=M.col.surf;c.strokeText('지적: 브이월드',w-8,h-36);c.fillStyle=M.col.ink;c.fillText('지적: 브이월드',w-8,h-36);c.textAlign='left'}
+  if(M.oks>0){const at=base.attr;c.textAlign='right';c.lineWidth=3;c.strokeStyle=M.col.surf;c.strokeText(at,w-8,h-22);c.fillStyle=M.col.ink;c.fillText(at,w-8,h-22);c.textAlign='left'}
+  {const mk='제작·관리: 고양시 토지정보과 공간정보팀';c.textAlign='right';c.lineWidth=3;c.strokeStyle=M.col.surf;c.strokeText(mk,w-8,h-8);c.fillStyle=M.col.ink;c.fillText(mk,w-8,h-8);c.textAlign='left'}}
 function zoomAt(px,py,nz){
   nz=Math.max(2,Math.min(19,nz));const wx=M.cx+(px-M.w/2)/SC(),wy=M.cy+(py-M.h/2)/SC();
   M.z=nz;M.cx=wx-(px-M.w/2)/SC();M.cy=wy-(py-M.h/2)/SC();requestDraw()}
