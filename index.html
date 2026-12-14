@@ -55,6 +55,7 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ctl button.big{font-size:22px;line-height:1;font-weight:500}
 #tileNote,#cadNote{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:10px;max-width:calc(100% - 150px);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted);z-index:3}
 #tileNote[hidden]{display:none}
+#tileNote{cursor:pointer}
 #cadNote{top:58px}
 #cadNote button{margin-left:6px}
 #vol{background:var(--accent-soft);color:var(--ink);font-size:13px;padding:6px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
@@ -264,7 +265,7 @@ body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
       <svg id="cross" hidden viewBox="0 0 44 44" fill="none" aria-hidden="true"><circle cx="22" cy="22" r="11" stroke="#fff" stroke-width="5"/><path d="M22 2v14M22 28v14M2 22h14M28 22h14" stroke="#fff" stroke-width="5"/><circle cx="22" cy="22" r="11" stroke="#d1431a" stroke-width="2.5"/><path d="M22 2v14M22 28v14M2 22h14M28 22h14" stroke="#d1431a" stroke-width="2.5"/><circle cx="22" cy="22" r="2" fill="#d1431a"/></svg>
       <div id="placeBar" hidden><p id="placeMsg"></p><div class="mono" id="placeCoord"></div><div class="row"><button class="btn" data-act="placeCancel">취소</button><button class="btn" data-act="placeGps">내 위치로</button><button class="btn pri" id="placeOk" data-act="placeOk">여기에 추가</button></div></div>
       <div id="emptyMap" hidden><div class="card"><b>이 업무에는 조사점이 없습니다</b><p>점 shp를 불러오거나, 지도에서 직접 점을 추가하세요.</p><button class="btn pri" data-act="openImport">조사점 불러오기</button> <button class="btn" data-act="addStart">직접 점 추가</button></div></div>
-      <div id="tileNote" hidden>배경지도를 불러오지 못해 점 위치만 표시합니다.</div>
+      <div id="tileNote" data-act="openKey" role="button" hidden>배경지도를 불러오지 못해 점 위치만 표시합니다.</div>
       <div id="cadNote" hidden>지적도를 불러오지 못했습니다. 인증키와 서비스 URL 등록을 확인하세요.<button class="btn sm" data-act="openKey">키 설정</button></div>
     </section>
     <section id="listView" hidden>
@@ -438,7 +439,7 @@ async function persist(fn){
   try{await fn()}catch(e){S.volatile=true;$('#vol').hidden=false;toast('저장 공간을 쓸 수 없습니다. 지금 ZIP으로 내보내 주세요',4200)}}
 
 /* ================= 상태 ================= */
-const S={layer:null,recs:new Map(),media:new Map(),urls:new Map(),sel:null,tab:'map',loc:null,watch:0,base:'osm',volatile:false,q:'',vkey:'',cad:false,lbl:true,layers:[],pick:null,projs:[],cur:null,ae:null};
+const S={layer:null,recs:new Map(),media:new Map(),urls:new Map(),sel:null,tab:'map',loc:null,watch:0,base:'map',volatile:false,q:'',vkey:'',cad:false,lbl:true,layers:[],pick:null,projs:[],cur:null,ae:null};
 function prep(layer){layer.features.forEach(f=>{f.wx=(f.lng+180)/360;const s=Math.sin(f.lat*Math.PI/180);f.wy=0.5-Math.log((1+s)/(1-s))/(4*Math.PI)});return layer}
 function featureOf(i){return S.layer&&S.layer.features.find(f=>f.i===i)}
 const mediaOf=(pid,kind)=>(S.media.get(pid)||[]).filter(m=>!kind||m.kind===kind).sort((a,b)=>a.ts-b.ts);
@@ -470,13 +471,11 @@ function sampleLayer(){
 const cv=$('#map'),cx=cv.getContext('2d');
 const M={cx:.5,cy:.4,z:5,w:0,h:0,dpr:1,tiles:new Map(),errs:0,oks:0,cOk:0,cErr:0,raf:0,col:{}};
 const BASES={
-  osm:{url:(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,attr:'© OpenStreetMap contributors',max:19},
-  sat:{url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,attr:'Esri, Maxar, Earthstar Geographics',max:18},
-  /* 브이월드 WMTS: 인증키가 있으면 이것을 쓰고, 키가 없거나 받지 못하면 위의 OSM·Esri로 대신한다 */
-  vwb:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Base/${z}/${y}/${x}.png`,attr:'© 브이월드',min:6,max:19},
-  vws:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Satellite/${z}/${y}/${x}.jpeg`,attr:'© 브이월드',min:6,max:19}};
-function baseId(){return (S.vkey&&!S.vwDead)?(S.base==='sat'?'vws':'vwb'):S.base}
-function resetVw(){S.vwDead=false;M.vwOk=0;M.vwErr=0;[...M.tiles.keys()].forEach(k=>{if(k.startsWith('vw'))M.tiles.delete(k)})}
+  /* 지도는 브이월드(WMTS)만 쓴다. 인증키가 있어야 하며, 6단계 미만 타일은 없어 6단계 타일을 줄여 그린다 */
+  map:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Base/${z}/${y}/${x}.png`,attr:'© 브이월드',min:6,max:19},
+  sat:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Satellite/${z}/${y}/${x}.jpeg`,attr:'© 브이월드',min:6,max:19}};
+const NOKEY_MSG='브이월드 인증키를 설정하면 일반지도·위성영상이 나옵니다. 눌러서 설정',BADKEY_MSG='브이월드 지도를 받지 못했습니다. 인증키의 WMTS/TMS API 포함 여부와 등록 도메인을 확인해 주세요. 눌러서 키 설정';
+function resetVw(){M.oks=0;M.errs=0;[...M.tiles.keys()].forEach(k=>{if(k==='map'||k==='sat'||k.startsWith('map/')||k.startsWith('sat/'))M.tiles.delete(k)});const n=$('#tileNote');if(n)n.hidden=true}
 /* 브이월드 연속지적도 WMS. 레이어 수와 STYLES 수가 같아야 한다(이전 버전은 레이어 2개에 스타일 4개를 보내 오류가 났음).
    서버가 받아주는 조합이 환경마다 달라서, 연속으로 실패하면 다음 조합으로 자동 전환한다. */
 const CADV=[
@@ -583,8 +582,8 @@ function getTile(b,z,x,y){
   if(t)return t;
   t={img:new Image(),ok:false,bad:false};
   const cad=b==='cad',lbt=b==='cadl';
-  t.img.onload=()=>{t.ok=true;if(lbt){M.lOk=(M.lOk||0)+1}else if(cad){M.cOk++;$('#cadNote').hidden=true}else{M.oks++;if(b.startsWith('vw'))M.vwOk=(M.vwOk||0)+1;$('#tileNote').hidden=true}requestDraw()};
-  t.img.onerror=()=>{t.bad=true;if(lbt){M.lErr=(M.lErr||0)+1;if(!M.lOk&&M.lErr===6&&!M.lWarn){M.lWarn=1;toast('지번 글자를 받지 못했습니다. 지적 경계선은 그대로 보입니다',4500)}}else if(cad){M.cErr++;if(M.cOk===0&&M.cErr>=4){if(cadVar<CADV.length-1){cadVar++;resetCad();requestDraw()}else $('#cadNote').hidden=false}}else if(b.startsWith('vw')){M.vwErr=(M.vwErr||0)+1;if(!M.vwOk&&M.vwErr>=4&&!S.vwDead){S.vwDead=true;toast('브이월드 지도를 받지 못해 OSM·Esri 지도로 대신합니다. 인증키에 WMTS/TMS API가 포함됐는지, 도메인이 맞는지 확인해 주세요',5200);requestDraw()}}else{M.errs++;if(M.oks===0&&M.errs>=4)$('#tileNote').hidden=false}};
+  t.img.onload=()=>{t.ok=true;if(lbt){M.lOk=(M.lOk||0)+1}else if(cad){M.cOk++;$('#cadNote').hidden=true}else{M.oks++;$('#tileNote').hidden=true}requestDraw()};
+  t.img.onerror=()=>{t.bad=true;if(lbt){M.lErr=(M.lErr||0)+1;if(!M.lOk&&M.lErr===6&&!M.lWarn){M.lWarn=1;toast('지번 글자를 받지 못했습니다. 지적 경계선은 그대로 보입니다',4500)}}else if(cad){M.cErr++;if(M.cOk===0&&M.cErr>=4){if(cadVar<CADV.length-1){cadVar++;resetCad();requestDraw()}else $('#cadNote').hidden=false}}else{M.errs++;if(M.oks===0&&M.errs>=4){const n=$('#tileNote');n.textContent=BADKEY_MSG;n.hidden=false}}};
   t.img.src=BASES[b].url(z,x,y);
   M.tiles.set(k,t);
   if(M.tiles.size>500){const it=M.tiles.keys();for(let i=0;i<100;i++)M.tiles.delete(it.next().value)}
@@ -616,12 +615,13 @@ function niceScale(){
 function draw(){
   const w=M.w,h=M.h;if(!w||!h)return;
   const c=cx;c.setTransform(M.dpr,0,0,M.dpr,0,0);c.fillStyle=M.col.bg||'#e6e8e1';c.fillRect(0,0,w,h);
-  let bid=baseId(),base=BASES[bid],tz=Math.max(0,Math.min(base.max,Math.round(M.z)));
-  if(base.min&&tz<base.min){bid=S.base;base=BASES[bid];tz=Math.max(0,Math.min(base.max,Math.round(M.z)))}   /* 브이월드는 6단계 미만 타일이 없어 멀리서 볼 때만 OSM·Esri로 대신한다 */
+  const bid=S.base,base=BASES[bid],tz=Math.max(base.min,Math.min(base.max,Math.round(M.z)));
+  {const tn=$('#tileNote');if(!S.vkey){tn.textContent=NOKEY_MSG;tn.hidden=false}else if(tn.textContent===NOKEY_MSG)tn.hidden=true}
   const n=Math.pow(2,tz),ts=SC()/n;
   const x0=Math.floor((M.cx-w/2/SC())*n),x1=Math.floor((M.cx+w/2/SC())*n),y0=Math.max(0,Math.floor((M.cy-h/2/SC())*n)),y1=Math.min(n-1,Math.floor((M.cy+h/2/SC())*n));
   if((x1-x0+1)*(y1-y0+1)<=80){
     for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
+      if(!S.vkey)break;
       const t=getTile(bid,tz,((tx%n)+n)%n,ty);
       if(t.ok)c.drawImage(t.img,sx(tx/n),sy(ty/n),ts+.6,ts+.6)}
     if(S.cad&&S.vkey&&tz>=14){
@@ -2055,7 +2055,7 @@ document.addEventListener('click',async e=>{
       S.vkey=v;S.cad=true;resetCad(true);try{localStorage.setItem('fn_vkey',v)}catch(err){}closeModal();syncCad();if(S.sel!=null){saveMemoNow();renderSheet()}toast('지적도를 켰습니다. 지도를 확대하면 필지 경계가 보입니다');break}
     case 'cadTest':cadTest();break;
     case 'keyClear':S.vkey='';S.cad=false;resetCad(true);try{localStorage.removeItem('fn_vkey')}catch(err){}closeModal();syncCad();toast('인증키를 삭제했습니다');break;
-    case 'basemap':S.base=S.base==='osm'?'sat':'osm';b.textContent=S.base==='osm'?'위성':'지도';requestDraw();break;
+    case 'basemap':S.base=S.base==='map'?'sat':'map';b.textContent=S.base==='map'?'위성':'지도';requestDraw();break;
     case 'pick':setTab('map');select(+b.dataset.i,true);break;
     case 'deselect':deselect();break;
     case 'attrEdit':attrEditStart();break;
