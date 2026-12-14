@@ -206,6 +206,9 @@ textarea#memo{width:100%;min-height:96px;resize:vertical;border:1px solid var(--
 
 #addPt,#btnPts{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:48px;z-index:3;min-height:40px;padding:0 14px;border:0;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.3)}
 #btnPts{bottom:96px}
+#btnAbout{position:absolute;left:max(10px,env(safe-area-inset-left,0px));bottom:56px;z-index:3;width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:italic 700 15px/1 Georgia,serif;opacity:.7;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#btnAbout:active{opacity:1}
+.about p{margin:8px 0;line-height:1.55}.about ul{margin:6px 0;padding-left:20px}.about li{margin:6px 0;line-height:1.5}
 #cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:4;pointer-events:none}
 #placeBar{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.22);padding:10px 16px 12px}
 #placeBar p{margin:0 0 2px;font-weight:700}
@@ -262,6 +265,7 @@ body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
         <button data-act="basemap" id="btnBase" aria-label="배경지도 바꾸기">위성</button>
         <button data-act="lbl" id="btnLbl" aria-pressed="true" aria-label="지번 라벨 켜기/끄기">지번</button>
       </div>
+      <button id="btnAbout" data-act="about" aria-label="앱 안내">i</button>
       <button id="btnPts" data-act="ptStyle" aria-label="심볼·라벨 바꾸기">심볼·라벨</button>
       <button id="addPt" data-act="addStart">＋ 점 추가</button>
       <svg id="cross" hidden viewBox="0 0 44 44" fill="none" aria-hidden="true"><circle cx="22" cy="22" r="11" stroke="#fff" stroke-width="5"/><path d="M22 2v14M22 28v14M2 22h14M28 22h14" stroke="#fff" stroke-width="5"/><circle cx="22" cy="22" r="11" stroke="#d1431a" stroke-width="2.5"/><path d="M22 2v14M22 28v14M2 22h14M28 22h14" stroke="#d1431a" stroke-width="2.5"/><circle cx="22" cy="22" r="2" fill="#d1431a"/></svg>
@@ -893,6 +897,20 @@ function findMedia(id){for(const arr of S.media.values()){const m=arr.find(x=>x.
 
 /* ================= 모달 ================= */
 function openModal(html,full){const m=$('#modal');m.innerHTML=html;m.hidden=false;m.style.alignItems=full?'stretch':'';return m}
+function openAbout(){
+  openModal(`<div class="dlg about"><h2>현장조사 노트 안내</h2>
+    <p>shp 점 데이터를 불러와 위치별 사진·메모·그림 메모를 남기고, 점을 추가·수정하며 엑셀·ZIP으로 내보내는 현장조사용 웹앱(PWA)입니다.</p>
+    <ul>
+      <li><b>제작·관리</b>: 고양시 토지정보과 공간정보팀</li>
+      <li><b>문의</b>: 앱 사용 중 오류나 개선 요청은 고양시 토지정보과 공간정보팀으로 문의해 주세요.</li>
+      <li><b>지도</b>: 브이월드(일반지도·위성영상·연속지적도). 사용하려면 브이월드 인증키가 필요합니다.</li>
+    </ul>
+    <h2 style="margin-top:14px;font-size:16px">유의사항</h2>
+    <ul>
+      <li>조사 자료(shp 등)는 폰 안에만 저장됩니다.</li>
+      <li>공개제한 자료와 인증키는 외부에 올리거나 공유하지 마세요.</li>
+    </ul>
+    <div class="row"><button class="btn pri" style="flex:1" data-act="close">닫기</button></div></div>`)}
 function closeModal(){const m=$('#modal');if($('#fdName')&&S.sel!=null)setTimeout(renderSheet,0);const wasLay=!!LAY||S.lastLayerBox;m.hidden=true;m.innerHTML='';IMP=null;DR=null;VW=null;LAY=null;if(S.lastLayerBox){const b=S.lastLayerBox;S.lastLayerBox=null;zoomToBox(b)}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeModal()});
 
@@ -2080,6 +2098,7 @@ document.addEventListener('click',async e=>{
     case 'dclear':if(DR){DR.strokes=[];dRedraw()}break;
     case 'dSave':dSave();break;
     case 'close':closeModal();break;
+    case 'about':openAbout();break;
     case 'openImport':openImport();break;
     case 'lfilt':S.lf=b.dataset.v;try{localStorage.setItem('fn_lf',S.lf)}catch(x){}renderList();break;
     case 'pickShp':$('#shpIn').click();break;
