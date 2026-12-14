@@ -473,8 +473,8 @@ const BASES={
   osm:{url:(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,attr:'© OpenStreetMap contributors',max:19},
   sat:{url:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,attr:'Esri, Maxar, Earthstar Geographics',max:18},
   /* 브이월드 WMTS: 인증키가 있으면 이것을 쓰고, 키가 없거나 받지 못하면 위의 OSM·Esri로 대신한다 */
-  vwb:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Base/${z}/${y}/${x}.png`,attr:'© 브이월드',max:18},
-  vws:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Satellite/${z}/${y}/${x}.jpeg`,attr:'© 브이월드',max:18}};
+  vwb:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Base/${z}/${y}/${x}.png`,attr:'© 브이월드',min:6,max:19},
+  vws:{url:(z,x,y)=>`https://api.vworld.kr/req/wmts/1.0.0/${encodeURIComponent(S.vkey)}/Satellite/${z}/${y}/${x}.jpeg`,attr:'© 브이월드',min:6,max:19}};
 function baseId(){return (S.vkey&&!S.vwDead)?(S.base==='sat'?'vws':'vwb'):S.base}
 function resetVw(){S.vwDead=false;M.vwOk=0;M.vwErr=0;[...M.tiles.keys()].forEach(k=>{if(k.startsWith('vw'))M.tiles.delete(k)})}
 /* 브이월드 연속지적도 WMS. 레이어 수와 STYLES 수가 같아야 한다(이전 버전은 레이어 2개에 스타일 4개를 보내 오류가 났음).
@@ -584,7 +584,7 @@ function getTile(b,z,x,y){
   t={img:new Image(),ok:false,bad:false};
   const cad=b==='cad',lbt=b==='cadl';
   t.img.onload=()=>{t.ok=true;if(lbt){M.lOk=(M.lOk||0)+1}else if(cad){M.cOk++;$('#cadNote').hidden=true}else{M.oks++;if(b.startsWith('vw'))M.vwOk=(M.vwOk||0)+1;$('#tileNote').hidden=true}requestDraw()};
-  t.img.onerror=()=>{t.bad=true;if(lbt){M.lErr=(M.lErr||0)+1;if(!M.lOk&&M.lErr===6&&!M.lWarn){M.lWarn=1;toast('지번 글자를 받지 못했습니다. 지적 경계선은 그대로 보입니다',4500)}}else if(cad){M.cErr++;if(M.cOk===0&&M.cErr>=4){if(cadVar<CADV.length-1){cadVar++;resetCad();requestDraw()}else $('#cadNote').hidden=false}}else if(b.startsWith('vw')){M.vwErr=(M.vwErr||0)+1;if(!M.vwOk&&M.vwErr>=4&&!S.vwDead){S.vwDead=true;toast('브이월드 지도를 받지 못해 OSM·Esri 지도로 대신합니다. 인증키와 등록한 도메인을 확인해 주세요',5200);requestDraw()}}else{M.errs++;if(M.oks===0&&M.errs>=4)$('#tileNote').hidden=false}};
+  t.img.onerror=()=>{t.bad=true;if(lbt){M.lErr=(M.lErr||0)+1;if(!M.lOk&&M.lErr===6&&!M.lWarn){M.lWarn=1;toast('지번 글자를 받지 못했습니다. 지적 경계선은 그대로 보입니다',4500)}}else if(cad){M.cErr++;if(M.cOk===0&&M.cErr>=4){if(cadVar<CADV.length-1){cadVar++;resetCad();requestDraw()}else $('#cadNote').hidden=false}}else if(b.startsWith('vw')){M.vwErr=(M.vwErr||0)+1;if(!M.vwOk&&M.vwErr>=4&&!S.vwDead){S.vwDead=true;toast('브이월드 지도를 받지 못해 OSM·Esri 지도로 대신합니다. 인증키에 WMTS/TMS API가 포함됐는지, 도메인이 맞는지 확인해 주세요',5200);requestDraw()}}else{M.errs++;if(M.oks===0&&M.errs>=4)$('#tileNote').hidden=false}};
   t.img.src=BASES[b].url(z,x,y);
   M.tiles.set(k,t);
   if(M.tiles.size>500){const it=M.tiles.keys();for(let i=0;i<100;i++)M.tiles.delete(it.next().value)}
@@ -616,7 +616,9 @@ function niceScale(){
 function draw(){
   const w=M.w,h=M.h;if(!w||!h)return;
   const c=cx;c.setTransform(M.dpr,0,0,M.dpr,0,0);c.fillStyle=M.col.bg||'#e6e8e1';c.fillRect(0,0,w,h);
-  const bid=baseId(),base=BASES[bid],tz=Math.max(0,Math.min(base.max,Math.round(M.z))),n=Math.pow(2,tz),ts=SC()/n;
+  let bid=baseId(),base=BASES[bid],tz=Math.max(0,Math.min(base.max,Math.round(M.z)));
+  if(base.min&&tz<base.min){bid=S.base;base=BASES[bid];tz=Math.max(0,Math.min(base.max,Math.round(M.z)))}   /* 브이월드는 6단계 미만 타일이 없어 멀리서 볼 때만 OSM·Esri로 대신한다 */
+  const n=Math.pow(2,tz),ts=SC()/n;
   const x0=Math.floor((M.cx-w/2/SC())*n),x1=Math.floor((M.cx+w/2/SC())*n),y0=Math.max(0,Math.floor((M.cy-h/2/SC())*n)),y1=Math.min(n-1,Math.floor((M.cy+h/2/SC())*n));
   if((x1-x0+1)*(y1-y0+1)<=80){
     for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++){
