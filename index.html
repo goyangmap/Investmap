@@ -201,13 +201,14 @@ textarea#memo{width:100%;min-height:96px;resize:vertical;border:1px solid var(--
 .wd i{display:block;background:var(--ink);border-radius:50%}
 .grp{display:flex;gap:8px;align-items:center}
 
-#addPt{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:48px;z-index:3;min-height:52px;padding:0 18px;border:0;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#addPt,#btnPts{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:48px;z-index:3;min-height:40px;padding:0 14px;border:0;border-radius:99px;background:var(--accent);color:var(--accent-ink);font:inherit;font-size:13px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#btnPts{bottom:96px}
 #cross{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;z-index:4;pointer-events:none}
 #placeBar{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.22);padding:10px 16px 12px}
 #placeBar p{margin:0 0 2px;font-weight:700}
 #placeBar .mono{font-size:12px;color:var(--muted)}
 #placeBar .row{margin-top:8px}
-#addPt[hidden],#cross[hidden],#placeBar[hidden]{display:none}
+#addPt[hidden],#btnPts[hidden],#cross[hidden],#placeBar[hidden]{display:none}
 .uf{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .uf h3{margin:0;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .uf label{display:grid;gap:3px;margin-top:10px;font-size:13px;font-weight:700}
@@ -256,9 +257,9 @@ body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
         <button data-act="layers" id="btnLay" aria-label="참고 레이어">레이어</button>
         <button data-act="cad" id="btnCad" aria-pressed="false" aria-label="연속지적도 켜기/끄기">지적</button>
         <button data-act="basemap" id="btnBase" aria-label="배경지도 바꾸기">위성</button>
-        <button data-act="ptStyle" id="btnPts" aria-label="점 라벨·모양·색 바꾸기">점 표시</button>
         <button data-act="lbl" id="btnLbl" aria-pressed="true" aria-label="지번 라벨 켜기/끄기">지번</button>
       </div>
+      <button id="btnPts" data-act="ptStyle" aria-label="심볼·라벨 바꾸기">심볼·라벨</button>
       <button id="addPt" data-act="addStart">＋ 점 추가</button>
       <svg id="cross" hidden viewBox="0 0 44 44" fill="none" aria-hidden="true"><circle cx="22" cy="22" r="11" stroke="#fff" stroke-width="5"/><path d="M22 2v14M22 28v14M2 22h14M28 22h14" stroke="#fff" stroke-width="5"/><circle cx="22" cy="22" r="11" stroke="#d1431a" stroke-width="2.5"/><path d="M22 2v14M22 28v14M2 22h14M28 22h14" stroke="#d1431a" stroke-width="2.5"/><circle cx="22" cy="22" r="2" fill="#d1431a"/></svg>
       <div id="placeBar" hidden><p id="placeMsg"></p><div class="mono" id="placeCoord"></div><div class="row"><button class="btn" data-act="placeCancel">취소</button><button class="btn" data-act="placeGps">내 위치로</button><button class="btn pri" id="placeOk" data-act="placeOk">여기에 추가</button></div></div>
@@ -1735,14 +1736,14 @@ function startPlace(mode,i){
   PL={mode,i};
   const f=mode==='move'?featureOf(i):null;
   S.sel=null;$('#sheet').hidden=true;
-  $('#cross').removeAttribute('hidden');$('#placeBar').hidden=false;$('#addPt').hidden=true;$('#emptyMap').hidden=true;
+  $('#cross').removeAttribute('hidden');$('#placeBar').hidden=false;$('#addPt').hidden=true;$('#btnPts').hidden=true;$('#emptyMap').hidden=true;
   $('#placeMsg').textContent=f?'지도를 움직여 새 위치를 십자선에 맞추세요':'지도를 움직여 추가할 위치를 십자선에 맞추세요';
   $('#placeOk').textContent=f?'여기로 이동':'여기에 추가';
   if(f){M.cx=f.wx;M.cy=f.wy;M.z=Math.max(M.z,17)}
   requestDraw()}
 function endPlace(reopen){
   const p=PL;if(!p)return;PL=null;
-  $('#cross').setAttribute('hidden','');$('#placeBar').hidden=true;$('#addPt').hidden=false;
+  $('#cross').setAttribute('hidden','');$('#placeBar').hidden=true;$('#addPt').hidden=false;$('#btnPts').hidden=false;
   renderHeader();requestDraw();
   if(reopen&&p.mode==='move')select(p.i,true)}
 async function placeOk(){
@@ -1970,7 +1971,7 @@ function openPtStyle(){
   (L.fields||[]).forEach(k=>{if(k!==L.nameField)opts.push(['f:'+k,'필드: '+k])});
   userFields(L).forEach(u=>opts.push(['u:'+u.id,'입력항목: '+u.name]));
   const sw=SYM_COLORS.map(c=>`<button class="sw" data-act="psColor" data-c="${c}" aria-pressed="${s.color===c}" aria-label="색 ${c}" style="background:${c};${c==='#ffffff'?'border:1px solid #888;':''}"></button>`).join('');
-  openModal(`<div class="dlg"><h2>점 표시 설정</h2>
+  openModal(`<div class="dlg"><h2>심볼·라벨 설정</h2>
   <p class="muted">지도에 보이는 조사점의 글자·색·모양을 바꿉니다. 원본 데이터와 엑셀 내보내기에는 영향이 없습니다.</p>
   <div class="field"><label for="psLabel">라벨(지도에 표시할 글자)</label><select id="psLabel">${opts.map(([v,t])=>`<option value="${esc(v)}" ${v===s.label?'selected':''}>${esc(t)}</option>`).join('')}</select></div>
   <div class="field"><label>모양</label><div class="seg">${Object.entries(SHAPES).map(([k,t])=>`<button data-act="psShape" data-v="${k}" aria-pressed="${k===s.shape}">${t}</button>`).join('')}</div></div>
