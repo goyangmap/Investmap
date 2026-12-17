@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- 현장조사 노트 | 제작·관리: 고양시 토지정보과 공간정보팀 | 앱 사용 중 오류·개선 요청은 고양시 토지정보과 공간정보팀으로 문의해 주세요. -->
-<html lang="ko"><head><meta charset="utf-8"><meta name="author" content="고양시 토지정보과 공간정보팀"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c2320" media="(prefers-color-scheme: dark)"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="현장조사"><title>현장조사 노트</title>
+<!-- 고양현장노트 | 제작·관리: 고양시 토지정보과 공간정보팀 | 앱 사용 중 오류·개선 요청은 고양시 토지정보과 공간정보팀으로 문의해 주세요. -->
+<html lang="ko"><head><meta charset="utf-8"><meta name="author" content="고양시 토지정보과 공간정보팀"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1c2320" media="(prefers-color-scheme: dark)"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="고양현장노트"><title>고양현장노트</title>
 <style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
 <style>
 /* Layout: full-height field app. Top bar, map/list stage with a bottom sheet for the selected place, bottom tab bar.
@@ -900,7 +900,7 @@ function findMedia(id){for(const arr of S.media.values()){const m=arr.find(x=>x.
 /* ================= 모달 ================= */
 function openModal(html,full){const m=$('#modal');m.innerHTML=html;m.hidden=false;m.style.alignItems=full?'stretch':'';return m}
 function openAbout(){
-  openModal(`<div class="dlg about"><h2>현장조사 노트 안내</h2>
+  openModal(`<div class="dlg about"><h2>고양현장노트 안내</h2>
     <p>엑셀자료 및 shp파일을 불러와 위치별 사진·메모·그림 메모를 남기고, 점을 추가·수정하며 엑셀·ZIP으로 내보내는 현장조사용 웹앱(PWA)입니다.</p>
     <ul>
       <li><b>제작·관리</b>: 고양시 토지정보과 공간정보팀</li>
@@ -1411,7 +1411,7 @@ async function expGo(){
     const blob=await zip.generateAsync({type:'blob',compression:'STORE'},m=>{msg.textContent='압축하는 중… '+Math.round(m.percent)+'%'});
     const d=new Date(),stamp=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
     msg.textContent='저장 대화상자를 확인하세요.';
-    await saveBlob(`현장조사_${safeName((curMeta()||L).name)}_${stamp}.zip`,blob);
+    await saveBlob(`고양현장노트_${safeName((curMeta()||L).name)}_${stamp}.zip`,blob);
     count('zip');
     msg.textContent=`${list.length}곳을 ZIP으로 만들었습니다.`;
   }catch(e){msg.textContent=(e&&e.code==='declined')?'저장을 취소했습니다.':'저장하지 못했습니다: '+((e&&e.message)||e)}
