@@ -51,14 +51,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stage{flex:1;position:relative;min-height:0}
 #mapView,#listView{position:absolute;inset:0}
 #map{display:block;width:100%;height:100%;touch-action:none;background:var(--canvas)}
-.ctl{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:62px;display:grid;grid-template-columns:48px 48px;gap:4px;z-index:3}
+.ctl{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:10px;display:grid;grid-template-columns:48px 48px;gap:4px;z-index:3}
 .ctl button{width:48px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);box-shadow:0 1px 6px rgba(0,0,0,.18);font-size:12px;font-weight:700;padding:0}
 .ctl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .ctl button.big{font-size:22px;line-height:1;font-weight:500}
-#tileNote,#cadNote{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:62px;max-width:calc(100% - 150px);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted);z-index:3}
+#tileNote,#cadNote{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:58px;max-width:calc(100% - 150px);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted);z-index:3}
 #tileNote[hidden]{display:none}
 #tileNote{cursor:pointer}
-#cadNote{top:110px}
+#cadNote{top:106px}
 #cadNote button{margin-left:6px}
 #vol{background:var(--accent-soft);color:var(--ink);font-size:13px;padding:6px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
 
@@ -238,10 +238,10 @@ textarea#memo{width:100%;min-height:96px;resize:vertical;border:1px solid var(--
 body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 /* 주소·장소 검색 */
-#gs{position:absolute;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:10px;z-index:4;display:flex;gap:6px}
-#gs input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
-#gs .btn{flex:none;box-shadow:0 1px 6px rgba(0,0,0,.18)}
-#gres{position:absolute;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:60px;z-index:5;max-height:calc(100% - 130px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.25);overscroll-behavior:contain}
+#gs{position:absolute;left:max(10px,env(safe-area-inset-left,0px));right:calc(max(10px,env(safe-area-inset-right,0px)) + 106px);top:10px;z-index:4;display:flex;gap:4px}
+#gs input{flex:1;min-width:0;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#gs .btn{flex:none;min-height:40px;padding:0 11px;font-size:13px;font-weight:700;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#gres{position:absolute;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:54px;z-index:5;max-height:calc(100% - 124px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.25);overscroll-behavior:contain}
 #gres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:10px 14px;min-height:56px}
 #gres button b{display:block;font-weight:700}
 #gres button small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
@@ -270,7 +270,7 @@ body:has(#foundBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
   <div class="stage">
     <section id="mapView">
       <canvas id="map" aria-label="지도"></canvas>
-      <form id="gs" autocomplete="off" role="search"><input id="gq" type="search" enterkeyhint="search" placeholder="주소·장소명 검색 (예: 주교동 600)" aria-label="주소 또는 장소명 검색"><button class="btn pri" id="gsBtn" type="submit">검색</button></form>
+      <form id="gs" autocomplete="off" role="search"><input id="gq" type="search" enterkeyhint="search" placeholder="주소·장소 검색" aria-label="주소 또는 장소명 검색"><button class="btn pri" id="gsBtn" type="submit">검색</button></form>
       <div id="gres" hidden></div>
       <div id="foundBar" hidden><p id="foundMsg"></p><div class="mono" id="foundCoord"></div><div class="row"><button class="btn" data-act="foundClear">지우기</button><button class="btn pri" data-act="foundAdd">여기에 점 추가</button></div></div>
       <div class="ctl">
