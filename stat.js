@@ -1,6 +1,6 @@
 /* 사용통계: 횟수·부서명·담당자 코드만 전송한다. 좌표·사진·메모 내용은 보내지 않는다. */
 const STAT_URL = 'https://script.google.com/macros/s/AKfycbwxyeMZuDII-eLf1rg2um1cZJTVUPDI8Ihm8I1X8KCV6E7t0htNpkNUn82VnyGvV-kFZA/exec';   // ← Apps Script 웹 앱 URL을 따옴표 안에 붙여넣으세요 (비어 있으면 전송하지 않음)
-const APP_VER = 'v48';
+const APP_VER = 'v49';
 
 function statLoad(){try{return JSON.parse(localStorage.getItem('fn_stat'))||{}}catch(e){return {}}}
 function statSave(s){try{localStorage.setItem('fn_stat',JSON.stringify(s))}catch(e){}}

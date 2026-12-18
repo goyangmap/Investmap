@@ -51,14 +51,14 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .stage{flex:1;position:relative;min-height:0}
 #mapView,#listView{position:absolute;inset:0}
 #map{display:block;width:100%;height:100%;touch-action:none;background:var(--canvas)}
-.ctl{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:10px;display:grid;grid-template-columns:48px 48px;gap:4px;z-index:3}
+.ctl{position:absolute;right:max(10px,env(safe-area-inset-right,0px));top:62px;display:grid;grid-template-columns:48px 48px;gap:4px;z-index:3}
 .ctl button{width:48px;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--surface);box-shadow:0 1px 6px rgba(0,0,0,.18);font-size:12px;font-weight:700;padding:0}
 .ctl button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
 .ctl button.big{font-size:22px;line-height:1;font-weight:500}
-#tileNote,#cadNote{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:10px;max-width:calc(100% - 150px);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted);z-index:3}
+#tileNote,#cadNote{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:62px;max-width:calc(100% - 150px);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted);z-index:3}
 #tileNote[hidden]{display:none}
 #tileNote{cursor:pointer}
-#cadNote{top:58px}
+#cadNote{top:110px}
 #cadNote button{margin-left:6px}
 #vol{background:var(--accent-soft);color:var(--ink);font-size:13px;padding:6px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
 
@@ -237,6 +237,21 @@ textarea#memo{width:100%;min-height:96px;resize:vertical;border:1px solid var(--
 #toast.on{opacity:1}
 body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* 주소·장소 검색 */
+#gs{position:absolute;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:10px;z-index:4;display:flex;gap:6px}
+#gs input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#gs .btn{flex:none;box-shadow:0 1px 6px rgba(0,0,0,.18)}
+#gres{position:absolute;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:60px;z-index:5;max-height:calc(100% - 130px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.25);overscroll-behavior:contain}
+#gres button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;padding:10px 14px;min-height:56px}
+#gres button b{display:block;font-weight:700}
+#gres button small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+#gres button.gclose{text-align:center;min-height:44px;color:var(--muted);border-bottom:0}
+#foundBar{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 18px rgba(0,0,0,.22);padding:10px 16px 12px}
+#foundBar p{margin:0 0 2px;font-weight:700;overflow-wrap:anywhere}
+#foundBar .mono{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+#foundBar .row{margin-top:8px}
+body:has(#foundBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset-bottom,0px))}
+
 #exitDlg{position:fixed;inset:0;z-index:95;background:rgba(10,14,12,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #exitDlg[hidden]{display:none}
 #exitDlg .dlg{border-radius:14px;max-width:360px;max-height:none}
@@ -255,6 +270,9 @@ body:has(#placeBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
   <div class="stage">
     <section id="mapView">
       <canvas id="map" aria-label="지도"></canvas>
+      <form id="gs" autocomplete="off" role="search"><input id="gq" type="search" enterkeyhint="search" placeholder="주소·장소명 검색 (예: 주교동 600)" aria-label="주소 또는 장소명 검색"><button class="btn pri" id="gsBtn" type="submit">검색</button></form>
+      <div id="gres" hidden></div>
+      <div id="foundBar" hidden><p id="foundMsg"></p><div class="mono" id="foundCoord"></div><div class="row"><button class="btn" data-act="foundClear">지우기</button><button class="btn pri" data-act="foundAdd">여기에 점 추가</button></div></div>
       <div class="ctl">
         <button class="big" data-act="zin" aria-label="확대">+</button>
         <button class="big" data-act="zout" aria-label="축소">−</button>
@@ -665,6 +683,16 @@ function draw(){
     const mpp=40075016.686*Math.cos(S.loc.lat*Math.PI/180)/SC(),ar=Math.min(S.loc.acc/mpp,200);
     if(ar>10){c.beginPath();c.arc(x,y,ar,0,7);c.fillStyle=M.col.gps;c.globalAlpha=.15;c.fill();c.globalAlpha=1}
     c.beginPath();c.arc(x,y,7,0,7);c.fillStyle=M.col.gps;c.fill();c.lineWidth=3;c.strokeStyle='#fff';c.stroke()}
+  if(S.found){const x=sx(S.found.wx),y=sy(S.found.wy);
+    if(x>-60&&y>-60&&x<w+60&&y<h+60){
+      c.save();
+      c.beginPath();c.ellipse(x,y,7,3,0,0,7);c.fillStyle='rgba(0,0,0,.25)';c.fill();
+      c.beginPath();c.moveTo(x,y);c.arc(x,y-24,11,Math.PI*.8,Math.PI*.2,false);c.closePath();
+      c.fillStyle='#1f6feb';c.fill();c.lineWidth=2.5;c.lineJoin='round';c.strokeStyle='#fff';c.stroke();
+      c.beginPath();c.arc(x,y-24,4,0,7);c.fillStyle='#fff';c.fill();
+      c.font='700 12px '+(M.col.font||'sans-serif');c.textAlign='left';c.textBaseline='middle';
+      c.lineWidth=3.5;c.strokeStyle=M.col.surf;c.strokeText(S.found.label,x+16,y-24);c.fillStyle=M.col.ink;c.fillText(S.found.label,x+16,y-24);
+      c.restore()}}
   if(PL){const ll=centerLL();$('#placeCoord').textContent=`위도 ${ll.lat.toFixed(6)} · 경도 ${ll.lng.toFixed(6)}`}
   const sc=niceScale();
   c.font='500 11px '+(M.col.font||'sans-serif');c.textBaseline='alphabetic';
@@ -852,6 +880,7 @@ function renderMedia(){
   $('#cPh').textContent=ph.length||'';$('#cDr').textContent=dr.length||''}
 function select(i,center){
   if(PL)endPlace(false);
+  $('#foundBar').hidden=true;$('#gres').hidden=true;
   hideInfo();
   if(S.sel!=null&&S.sel!==i)saveMemoNow();else commitAttrEdit();
   S.sel=i;renderSheet();$('#sheet').scrollTop=0;
@@ -1768,7 +1797,7 @@ function startPlace(mode,i){
   saveMemoNow();hideInfo();if(S.tab!=='map')setTab('map');
   PL={mode,i};
   const f=mode==='move'?featureOf(i):null;
-  S.sel=null;$('#sheet').hidden=true;
+  S.sel=null;$('#sheet').hidden=true;$('#foundBar').hidden=true;$('#gres').hidden=true;
   $('#cross').removeAttribute('hidden');$('#placeBar').hidden=false;$('#addPt').hidden=true;$('#btnPts').hidden=true;$('#emptyMap').hidden=true;
   $('#placeMsg').textContent=f?'지도를 움직여 새 위치를 십자선에 맞추세요':'지도를 움직여 추가할 위치를 십자선에 맞추세요';
   $('#placeOk').textContent=f?'여기로 이동':'여기에 추가';
@@ -1777,6 +1806,7 @@ function startPlace(mode,i){
 function endPlace(reopen){
   const p=PL;if(!p)return;PL=null;
   $('#cross').setAttribute('hidden','');$('#placeBar').hidden=true;$('#addPt').hidden=false;$('#btnPts').hidden=false;
+  $('#foundBar').hidden=!S.found;
   renderHeader();requestDraw();
   if(reopen&&p.mode==='move')select(p.i,true)}
 async function placeOk(){
@@ -1793,6 +1823,7 @@ async function placeOk(){
     if(!f.added&&!f.orig)f.orig={lng:f.lng,lat:f.lat,x:f.x,y:f.y};
     setPos(f,lng,lat,S.layer.epsg);if(!f.added)f.moved=Date.now();clearAutoAddr(f)}
   if(p.mode==='add')count('add');
+  if(S.found)gsClear();
   endPlace(false);await saveLayer();refreshAll();select(i,true);
   toast(p.mode==='add'?'점을 추가했습니다. 항목을 입력하세요':'위치를 옮겼습니다')}
 function placeGps(){
@@ -2027,6 +2058,10 @@ document.addEventListener('click',async e=>{
   switch(a){
     case 'tab':setTab(b.dataset.tab);break;
     case 'addStart':startPlace('add');break;
+    case 'gsPick':{const it=gsItems[+b.dataset.i];if(it)gsShow(it);break}
+    case 'gsClose':$('#gres').hidden=true;break;
+    case 'foundClear':gsClear();$('#gq').value='';break;
+    case 'foundAdd':startPlace('add');break;
     case 'moveStart':if(S.sel!=null)startPlace('move',S.sel);break;
     case 'placeOk':placeOk();break;
     case 'placeCancel':endPlace(true);break;
@@ -2123,6 +2158,61 @@ document.addEventListener('click',async e=>{
     case 'expWipe':expWipe(b);break}});
 $('.ttl').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openProjects()}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!DR&&!VW)closeModal()});
+
+/* ================= 주소·장소 검색 ================= */
+/* 브이월드 지오코더(주소→좌표)로 먼저 찾고, 없으면 브이월드 검색(장소명)으로 찾는다. 결과 위치에 파란 핀을 세운다 */
+let gsBusy=false,gsItems=[];
+function worldXY(lng,lat){const s=Math.sin(lat*Math.PI/180);return {wx:(lng+180)/360,wy:0.5-Math.log((1+s)/(1-s))/(4*Math.PI)}}
+function gsClear(){S.found=null;$('#foundBar').hidden=true;$('#gres').hidden=true;requestDraw()}
+function gsShow(r){
+  if(S.sel!=null)deselect();
+  if(S.tab!=='map')setTab('map');
+  const w=worldXY(r.lng,r.lat);
+  S.found={lng:r.lng,lat:r.lat,label:r.label,wx:w.wx,wy:w.wy};
+  M.cx=w.wx;M.cy=w.wy+(PL?0:14/SC());if(M.z<17)M.z=17;
+  $('#gres').hidden=true;
+  $('#foundMsg').textContent=r.label;
+  $('#foundCoord').textContent=(r.sub?r.sub+' · ':'')+'위도 '+r.lat.toFixed(6)+' · 경도 '+r.lng.toFixed(6);
+  $('#foundBar').hidden=!!PL;
+  requestDraw()}
+function gsList(items){
+  gsItems=items;
+  $('#gres').innerHTML=items.map((it,i)=>`<button data-act="gsPick" data-i="${i}"><b>${esc(it.label)}</b><small>${esc(it.sub||'')}</small></button>`).join('')+'<button class="gclose" data-act="gsClose">닫기</button>';
+  $('#gres').scrollTop=0;$('#gres').hidden=false;$('#foundBar').hidden=true}
+async function vwPlaces(q){
+  const u='https://api.vworld.kr/req/search?service=search&request=search&version=2.0&crs=EPSG:4326&size=8&page=1&type=place&format=json&errorformat=json'
+    +'&query='+encodeURIComponent(q)+'&key='+encodeURIComponent(S.vkey)+'&domain='+encodeURIComponent(location.hostname);
+  const d=await vwCall(u),r=d&&d.response;
+  if(r&&r.status==='ERROR'){const m=(r.error&&(r.error.text||r.error.code))||'오류';
+    throw Object.assign(new Error('브이월드 검색 오류: '+m+' (인증키에 "검색 API"가 포함되어 있는지 확인하세요)'),{fatal:true})}
+  if(!(r&&r.status==='OK'&&r.result&&Array.isArray(r.result.items)))return [];
+  const seen=new Set(),out=[];
+  for(const it of r.result.items){
+    const x=parseFloat(it.point&&it.point.x),y=parseFloat(it.point&&it.point.y);if(!isFinite(x)||!isFinite(y))continue;
+    const label=String(it.title||'').replace(/<[^>]*>/g,'').trim()||'검색 결과',a=it.address||{},sub=(a.road||a.parcel||'');
+    const k=label+'|'+sub;if(seen.has(k))continue;seen.add(k);
+    out.push({lng:x,lat:y,label,sub})}
+  return out}
+async function gsRun(q){
+  q=String(q||'').replace(/\s+/g,' ').trim();if(!q||gsBusy)return;
+  if(!S.vkey){toast('브이월드 인증키를 먼저 설정하세요',3000);openKey();return}
+  if(!navigator.onLine){toast('인터넷에 연결되어야 검색할 수 있습니다',3200);return}
+  gsBusy=true;const bt=$('#gsBtn');bt.disabled=true;bt.textContent='검색 중';
+  try{
+    const home=/고양/.test(q);
+    for(const v of (home?[q]:[q,'경기도 고양시 '+q])){        // 1) 주소(지번·도로명)
+      const p=await geocode1(v);
+      if(p){gsShow({lng:p[0],lat:p[1],label:q});return}}
+    for(const v of (home?[q]:['고양시 '+q,q])){                // 2) 장소명
+      const items=await vwPlaces(v);
+      if(items.length===1){gsShow(items[0]);return}
+      if(items.length){gsList(items);return}}
+    toast('검색 결과가 없습니다. 지번이나 도로명을 다시 확인하세요 (예: 주교동 600, 고양대로 1955)',4200)}
+  catch(e){
+    toast(e&&e.fatal?String(e.message).replace(/\s*\(지금까지.*$/,''):e&&e.kind==='load'?'브이월드(api.vworld.kr)에 연결되지 않습니다. 인터넷·방화벽을 확인하세요':'검색에 실패했습니다. 잠시 뒤 다시 시도하세요',4800)}
+  finally{gsBusy=false;bt.disabled=false;bt.textContent='검색'}}
+$('#gs').addEventListener('submit',e=>{e.preventDefault();const q=$('#gq').value;$('#gq').blur();gsRun(q)});
+$('#gq').addEventListener('search',()=>{if(!$('#gq').value&&(S.found||!$('#gres').hidden))gsClear()});
 
 /* ================= 시작 ================= */
 async function boot(){
