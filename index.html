@@ -1530,19 +1530,62 @@ function labelPos(L,i){
     v=Math.abs(sa)>1e-18?[ox+cx/(3*sa),oy+cy/(3*sa)]:[L.xy[2*a],L.xy[2*a+1]]}
   else{const m=a+((b-a)>>1);v=[L.xy[2*m],L.xy[2*m+1]]}
   if(LPC.size>60000)LPC.clear();LPC.set(k,v);return v}
+/* 선 레이어 라벨: 화면에 실제로 보이는 구간 위에, 선 방향으로 기울여 그린다(긴 선은 간격을 두고 반복) */
+function lineLabels(c,L,vis,z,li){
+  const w=M.w,h=M.h,mg=12,x0=mg,y0=mg,x1=w-mg,y1=h-mg,fb=L.fbbox,used=[];let n=0;
+  const clip=(ax,ay,bx,by)=>{let t0=0,t1=1;const dx=bx-ax,dy=by-ay,P=[-dx,dx,-dy,dy],Q=[ax-x0,x1-ax,ay-y0,y1-ay];
+    for(let k=0;k<4;k++){if(P[k]===0){if(Q[k]<0)return null}else{const r=Q[k]/P[k];if(P[k]<0){if(r>t1)return null;if(r>t0)t0=r}else{if(r<t0)return null;if(r<t1)t1=r}}}
+    return [ax+t0*dx,ay+t0*dy,ax+t1*dx,ay+t1*dy]};
+  const at=(p,cum,d)=>{let k=1;while(k<cum.length-1&&cum[k]<d)k++;const s=cum[k]-cum[k-1]||1,t=Math.max(0,Math.min(1,(d-cum[k-1])/s));
+    return [p[2*(k-1)]+t*(p[2*k]-p[2*(k-1)]),p[2*(k-1)+1]+t*(p[2*k+1]-p[2*(k-1)+1])]};
+  for(const i of vis){
+    if(n>=400)break;
+    const row=L.attrs[i];if(!row)continue;const txt=String(row[li]==null?'':row[li]).trim();if(!txt)continue;
+    const b=4*i;if(Math.hypot((fb[b+2]-fb[b])*z,(fb[b+3]-fb[b+1])*z)<txt.length*7*.7)continue;
+    const tw=c.measureText(txt).width,runs=[];
+    for(let q=L.fp[i];q<L.fp[i+1];q++){
+      const s0=L.ps[q],s1=L.ps[q+1];let run=null,px=0,py=0;
+      for(let k=s0;k<s1;k++){
+        const x=(L.xy[2*k]-M.cx)*z+w/2,y=(L.xy[2*k+1]-M.cy)*z+h/2;
+        if(k>s0){
+          if(Math.abs(x-px)+Math.abs(y-py)<2&&k<s1-1)continue;
+          const s=clip(px,py,x,y);
+          if(s){const e=run&&run.length;
+            if(run&&Math.abs(run[e-2]-s[0])<.5&&Math.abs(run[e-1]-s[1])<.5)run.push(s[2],s[3]);
+            else{run=[s[0],s[1],s[2],s[3]];runs.push(run)}}
+          else run=null}
+        px=x;py=y}}
+    for(const p of runs){
+      const cum=[0];let len=0;for(let k=2;k<p.length;k+=2){len+=Math.hypot(p[k]-p[k-2],p[k+1]-p[k-1]);cum.push(len)}
+      if(len<tw+10)continue;
+      const cnt=Math.max(1,Math.floor(len/(tw+260)));
+      for(let m=0;m<cnt;m++){
+        const d=len*(m+.5)/cnt,P1=at(p,cum,Math.max(0,d-tw/2)),P2=at(p,cum,Math.min(len,d+tw/2)),Pm=at(p,cum,d);
+        let ang=Math.atan2(P2[1]-P1[1],P2[0]-P1[0]);if(ang>Math.PI/2)ang-=Math.PI;else if(ang<-Math.PI/2)ang+=Math.PI;
+        const rad=tw/2+14;let clash=false;for(const u of used){if(Math.hypot(u[0]-Pm[0],u[1]-Pm[1])<Math.max(rad,u[2])){clash=true;break}}
+        if(clash)continue;used.push([Pm[0],Pm[1],rad]);
+        c.save();c.translate(Pm[0],Pm[1]);c.rotate(ang);c.strokeText(txt,0,0);c.fillText(txt,0,0);c.restore();n++}}}}
 function drawLabels(c,L,vis,z){
-  const li=L.labelField;if(!S.lbl||li==null||li<0||!L.attrs||M.z<16)return;
+  const li=L.labelField;if(li==null||li<0||!L.attrs)return;
+  const line=L.kind!=='poly';if(M.z<(line?14:16))return;
   c.font='600 11.5px '+(M.col.font||'sans-serif');c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.lineJoin='round';c.strokeStyle=M.col.surf;c.fillStyle=M.col.ink;
+  if(line){lineLabels(c,L,vis,z,li);c.textAlign='left';return}
   const used=new Set();let n=0;
   for(const i of vis){
     if(n>=700)break;const row=L.attrs[i];if(!row)continue;const txt=String(row[li]==null?'':row[li]).trim();if(!txt)continue;
-    if(L.kind==='poly'){const b=4*i,pw=(L.fbbox[b+2]-L.fbbox[b])*z,ph=(L.fbbox[b+3]-L.fbbox[b+1])*z;if(pw<txt.length*6.4+4||ph<13)continue}
+    {const b=4*i,pw=(L.fbbox[b+2]-L.fbbox[b])*z,ph=(L.fbbox[b+3]-L.fbbox[b+1])*z;if(pw<txt.length*6.4+4||ph<13)continue}
     const p=labelPos(L,i),x=(p[0]-M.cx)*z+M.w/2,y=(p[1]-M.cy)*z+M.h/2;
     if(x<-30||y<-10||x>M.w+30||y>M.h+10)continue;
     const key=Math.round(x/44)+','+Math.round(y/15);if(used.has(key))continue;used.add(key);
     c.strokeText(txt,x,y);c.fillText(txt,x,y);n++}
   c.textAlign='left'}
-function guessLabel(fields,poly){let k=fields.findIndex(f=>/^jibun$|지번/i.test(f));if(k<0&&!poly)k=fields.findIndex(f=>/도로명|명칭|^name$|^rn$/i.test(f));return k}
+function guessLabel(fields,poly,rows){
+  let k=fields.findIndex(f=>/^jibun$|지번/i.test(f));
+  if(k<0&&!poly)k=fields.findIndex(f=>/도로명|명칭|^name$|^rn$/i.test(f));
+  if(k<0)k=fields.findIndex(f=>/통리|통명|리명|^tong|ri_?nm|tong_?nm|통$|^리$/i.test(f));
+  if(k<0&&rows){const skip=/^(fid|objectid|oid|shape|gid|id$|length|area|len)/i;
+    k=fields.findIndex(f=>!skip.test(f)&&rows.slice(0,60).some(r=>r&&r[f]!==''&&r[f]!=null&&isNaN(+r[f])))}
+  return k}
 function drawLayers(c){
   if(!S.layers.length)return;
   const w=M.w,h=M.h,z=SC(),minx=M.cx-w/2/z,maxx=M.cx+w/2/z,miny=M.cy-h/2/z,maxy=M.cy+h/2/z;
@@ -1632,7 +1675,7 @@ async function layGo(btn){
     let alive=0;for(let i=0;i<I.pr.nF;i++)alive+=cv_.alive[i];
     if(!alive)throw new Error('표시할 수 있는 도형이 없습니다. 좌표계를 확인하세요.');
     const L={id:uid(),name:(I.name||I.g.name).trim()||I.g.name,kind:I.pr.type%10===3?'line':'poly',epsg:I.epsg,color:I.color,visible:true,
-      fields,labelField:rows?guessLabel(fields,I.pr.type%10===5):-1,attrs:rows?rows.map(r=>r?fields.map(f=>r[f]):null):null,nF:I.pr.nF,nPts:I.pr.nPts,fp:I.pr.fp,ps:I.pr.ps,xy:cv_.xy,fbbox:cv_.fb,alive:cv_.alive,added:Date.now()};
+      fields,labelField:rows?guessLabel(fields,I.pr.type%10===5,rows):-1,attrs:rows?rows.map(r=>r?fields.map(f=>r[f]):null):null,nF:I.pr.nF,nPts:I.pr.nPts,fp:I.pr.fp,ps:I.pr.ps,xy:cv_.xy,fbbox:cv_.fb,alive:cv_.alive,added:Date.now()};
     S.layers.push(L);await persist(()=>idb.put('layers',L));
     LAY=null;$('#layBody').innerHTML='';btn.hidden=true;renderLayList();requestDraw();
     toast(`${L.name} 레이어를 추가했습니다`,1500);
