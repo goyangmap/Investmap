@@ -1531,7 +1531,12 @@ function labelPos(L,i){
   else{const m=a+((b-a)>>1);v=[L.xy[2*m],L.xy[2*m+1]]}
   if(LPC.size>60000)LPC.clear();LPC.set(k,v);return v}
 /* 선 레이어 라벨: 화면에 실제로 보이는 구간 위에, 선 방향으로 기울여 그린다(긴 선은 간격을 두고 반복) */
-function lineLabels(c,L,vis,z,li){
+function labStyle(L){
+  const sz=[.8,1,1.3,1.7].includes(L.labelSize)?L.labelSize:1,col=/^#[0-9a-f]{6}$/i.test(L.labelColor||'')?L.labelColor:null;
+  let halo=M.col.surf;
+  if(col){const r=parseInt(col.slice(1,3),16),g=parseInt(col.slice(3,5),16),b=parseInt(col.slice(5,7),16);halo=(.299*r+.587*g+.114*b)>150?'rgba(0,0,0,.8)':'rgba(255,255,255,.92)'}
+  return {sz,col:col||M.col.ink,halo}}
+function lineLabels(c,L,vis,z,li,sz){
   const w=M.w,h=M.h,mg=12,x0=mg,y0=mg,x1=w-mg,y1=h-mg,fb=L.fbbox,used=[];let n=0;
   const clip=(ax,ay,bx,by)=>{let t0=0,t1=1;const dx=bx-ax,dy=by-ay,P=[-dx,dx,-dy,dy],Q=[ax-x0,x1-ax,ay-y0,y1-ay];
     for(let k=0;k<4;k++){if(P[k]===0){if(Q[k]<0)return null}else{const r=Q[k]/P[k];if(P[k]<0){if(r>t1)return null;if(r>t0)t0=r}else{if(r<t0)return null;if(r<t1)t1=r}}}
@@ -1541,7 +1546,7 @@ function lineLabels(c,L,vis,z,li){
   for(const i of vis){
     if(n>=400)break;
     const row=L.attrs[i];if(!row)continue;const txt=String(row[li]==null?'':row[li]).trim();if(!txt)continue;
-    const b=4*i;if(Math.hypot((fb[b+2]-fb[b])*z,(fb[b+3]-fb[b+1])*z)<txt.length*7*.7)continue;
+    const b=4*i;if(Math.hypot((fb[b+2]-fb[b])*z,(fb[b+3]-fb[b+1])*z)<txt.length*7*.7*sz)continue;
     const tw=c.measureText(txt).width,runs=[];
     for(let q=L.fp[i];q<L.fp[i+1];q++){
       const s0=L.ps[q],s1=L.ps[q+1];let run=null,px=0,py=0;
@@ -1568,15 +1573,16 @@ function lineLabels(c,L,vis,z,li){
 function drawLabels(c,L,vis,z){
   const li=L.labelField;if(li==null||li<0||!L.attrs)return;
   const line=L.kind!=='poly';if(M.z<(line?14:16))return;
-  c.font='600 11.5px '+(M.col.font||'sans-serif');c.textAlign='center';c.textBaseline='middle';c.lineWidth=3;c.lineJoin='round';c.strokeStyle=M.col.surf;c.fillStyle=M.col.ink;
-  if(line){lineLabels(c,L,vis,z,li);c.textAlign='left';return}
+  const st=labStyle(L),sz=st.sz;
+  c.font='600 '+(11.5*sz)+'px '+(M.col.font||'sans-serif');c.textAlign='center';c.textBaseline='middle';c.lineWidth=3*Math.max(1,sz*.9);c.lineJoin='round';c.strokeStyle=st.halo;c.fillStyle=st.col;
+  if(line){lineLabels(c,L,vis,z,li,sz);c.textAlign='left';return}
   const used=new Set();let n=0;
   for(const i of vis){
     if(n>=700)break;const row=L.attrs[i];if(!row)continue;const txt=String(row[li]==null?'':row[li]).trim();if(!txt)continue;
-    {const b=4*i,pw=(L.fbbox[b+2]-L.fbbox[b])*z,ph=(L.fbbox[b+3]-L.fbbox[b+1])*z;if(pw<txt.length*6.4+4||ph<13)continue}
+    {const b=4*i,pw=(L.fbbox[b+2]-L.fbbox[b])*z,ph=(L.fbbox[b+3]-L.fbbox[b+1])*z;if(pw<txt.length*6.4*sz+4||ph<13*sz)continue}
     const p=labelPos(L,i),x=(p[0]-M.cx)*z+M.w/2,y=(p[1]-M.cy)*z+M.h/2;
     if(x<-30||y<-10||x>M.w+30||y>M.h+10)continue;
-    const key=Math.round(x/44)+','+Math.round(y/15);if(used.has(key))continue;used.add(key);
+    const key=Math.round(x/(44*sz))+','+Math.round(y/(15*sz));if(used.has(key))continue;used.add(key);
     c.strokeText(txt,x,y);c.fillText(txt,x,y);n++}
   c.textAlign='left'}
 function guessLabel(fields,poly,rows){
@@ -1640,7 +1646,7 @@ function openLayers(){
   renderLayList()}
 function renderLayList(){
   const ul=$('#layList');if(!ul)return;
-  ul.innerHTML=S.layers.length?S.layers.map(L=>`<li><label><input type="checkbox" data-lay="${L.id}" ${L.visible?'checked':''}><span>${esc(L.name)} <small>${L.kind==='line'?'선':'면'} ${L.nF.toLocaleString()}개</small></span></label><input type="color" data-laycol="${L.id}" value="${L.color}" aria-label="색상"><button class="btn sm" data-act="layZoom" data-id="${L.id}">이동</button><button class="btn sm danger" data-act="layDel" data-id="${L.id}">삭제</button>${L.attrs&&L.fields.length?`<div class="lablane"><label for="lab-${L.id}">지도에 글자 표시</label><select id="lab-${L.id}" data-laylab="${L.id}"><option value="-1" ${(L.labelField==null||L.labelField<0)?'selected':''}>표시 안 함</option>${L.fields.map((f,k)=>`<option value="${k}" ${L.labelField===k?'selected':''}>${esc(f)}</option>`).join('')}</select></div>`:''}</li>`).join(''):'<li class="muted" style="min-height:40px">추가한 레이어가 없습니다.</li>'}
+  ul.innerHTML=S.layers.length?S.layers.map(L=>`<li><label><input type="checkbox" data-lay="${L.id}" ${L.visible?'checked':''}><span>${esc(L.name)} <small>${L.kind==='line'?'선':'면'} ${L.nF.toLocaleString()}개</small></span></label><input type="color" data-laycol="${L.id}" value="${L.color}" aria-label="색상"><button class="btn sm" data-act="layZoom" data-id="${L.id}">이동</button><button class="btn sm danger" data-act="layDel" data-id="${L.id}">삭제</button>${L.attrs&&L.fields.length?`<div class="lablane"><label for="lab-${L.id}">지도에 글자 표시</label><select id="lab-${L.id}" data-laylab="${L.id}"><option value="-1" ${(L.labelField==null||L.labelField<0)?'selected':''}>표시 안 함</option>${L.fields.map((f,k)=>`<option value="${k}" ${L.labelField===k?'selected':''}>${esc(f)}</option>`).join('')}</select></div><div class="lablane"><label for="lsz-${L.id}">크기</label><select id="lsz-${L.id}" data-laylabsz="${L.id}">${[[.8,'작게'],[1,'보통'],[1.3,'크게'],[1.7,'아주 크게']].map(o=>'<option value="'+o[0]+'"'+((L.labelSize||1)===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')}</select><label for="lcl-${L.id}">색</label><input type="color" id="lcl-${L.id}" data-labcol="${L.id}" value="${L.labelColor||'#222222'}"><button class="btn sm" data-act="labReset" data-id="${L.id}">기본값</button></div>`:''}</li>`).join(''):'<li class="muted" style="min-height:40px">추가한 레이어가 없습니다.</li>'}
 async function onLayerPicked(files){
   const body=$('#layBody');if(!body)return;body.innerHTML='<p class="muted">읽는 중…</p>';$('#layGo').hidden=true;
   await new Promise(r=>setTimeout(r,30));
@@ -1692,7 +1698,10 @@ document.addEventListener('change',e=>{
   if(t.id==='ls'){S.ls=t.value;try{localStorage.setItem('fn_ls',S.ls)}catch(x){}renderList()}
   if(t.dataset&&t.dataset.lay){const L=S.layers.find(l=>l.id===t.dataset.lay);if(L){L.visible=t.checked;persist(()=>idb.put('layers',L));if(!L.visible&&S.pick&&S.pick.lid===L.id)hideInfo();requestDraw()}}
   if(t.dataset&&t.dataset.laylab){const L=S.layers.find(l=>l.id===t.dataset.laylab);if(L){L.labelField=+t.value;persist(()=>idb.put('layers',L));requestDraw()}}
-  if(t.dataset&&t.dataset.laycol){const L=S.layers.find(l=>l.id===t.dataset.laycol);if(L){L.color=t.value;persist(()=>idb.put('layers',L));requestDraw()}}});
+  if(t.dataset&&t.dataset.laycol){const L=S.layers.find(l=>l.id===t.dataset.laycol);if(L){L.color=t.value;persist(()=>idb.put('layers',L));requestDraw()}}
+  if(t.dataset&&t.dataset.laylabsz){const L=S.layers.find(l=>l.id===t.dataset.laylabsz);if(L){L.labelSize=+t.value;persist(()=>idb.put('layers',L));requestDraw()}}
+  if(t.dataset&&t.dataset.labcol){const L=S.layers.find(l=>l.id===t.dataset.labcol);if(L){L.labelColor=t.value;persist(()=>idb.put('layers',L));requestDraw()}}});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.labcol){const L=S.layers.find(l=>l.id===t.dataset.labcol);if(L){L.labelColor=t.value;requestDraw()}}});
 
 /* ================= 연속지적도 (브이월드 WMS) ================= */
 function resetCad(full){if(full)resetVw();if(full){cadVar=0;jbVar=0;M.jb.clear();M.jbOk=0;M.jbErr=0;M.jbDead=false}[...M.tiles.keys()].forEach(k=>{if(k.startsWith('cad/')||k.startsWith('cadl/'))M.tiles.delete(k)});M.lOk=0;M.lErr=0;M.lWarn=0;M.cOk=0;M.cErr=0;$('#cadNote').hidden=true}
@@ -2147,6 +2156,7 @@ document.addEventListener('click',async e=>{
     case 'psReset':if(S.layer){S.layer.style=null;saveLayer(true);requestDraw();openPtStyle()}break;
     case 'pickLay':$('#layIn').click();break;
     case 'layGo':layGo(b);break;
+    case 'labReset':{const L=S.layers.find(l=>l.id===b.dataset.id);if(L){delete L.labelSize;delete L.labelColor;persist(()=>idb.put('layers',L));renderLayList();requestDraw()}break}
     case 'layZoom':{const L=S.layers.find(l=>l.id===b.dataset.id);if(L){const bx=layerBox(L);closeModal();zoomToBox(bx);toast('레이어 위치로 이동했습니다. 필지가 안 보이면 더 확대하세요',2400)}break}
     case 'layDel':{if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='삭제 확인';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='삭제'}},3500);break}
       const id=b.dataset.id;S.layers=S.layers.filter(l=>l.id!==id);if(S.pick&&S.pick.lid===id)hideInfo();persist(()=>idb.del('layers',id));renderLayList();requestDraw();break}
