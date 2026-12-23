@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>보호 파일 만들기</title>
+<body style="font:15px system-ui;max-width:560px;margin:24px auto;padding:0 16px">
+<h2>보호 파일 만들기 (관리자용)</h2>
+<p>파일은 이 컴퓨터 안에서만 처리됩니다.</p>
+<p>1. 자료명 (users 탭의 열 제목과 똑같이)<br><input id="n" style="width:100%;padding:8px" placeholder="예: 빗물받이"></p>
+<p>2. 그 자료의 키 (구글 시트: 권한관리 &gt; 4. 자료 키 보기)<br><input id="k" style="width:100%;padding:8px"></p>
+<p>3. shp 묶음 ZIP 선택<br><input type="file" id="f" accept=".zip"></p>
+<p id="m"></p>
+<p><button id="save" hidden style="padding:10px 16px">저장 위치 선택해서 저장</button></p>
+<script>
+let made = null;   // 방금 만든 파일
+save.onclick = async () => {
+  if (!made) return;
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: made.name });
+      const w = await h.createWritable();
+      await w.write(made.blob);
+      await w.close();
+      m.textContent = '저장했습니다: ' + h.name + ' (선택한 폴더에서 확인하세요)';
+    } catch (e) { if (e.name !== 'AbortError') m.textContent = '저장하지 못했습니다: ' + e.message }
+  } else {          // 저장 위치 선택을 지원하지 않는 브라우저
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(made.blob);
+    a.download = made.name;
+    a.click();
+    m.textContent = '다운로드 폴더에 저장했습니다. Ctrl+J를 누르면 파일을 볼 수 있습니다.';
+  }
+};
+f.onchange = async () => {
+  made = null; save.hidden = true;
+  try {
+    const name = n.value.normalize('NFC').trim(), nb = new TextEncoder().encode(name);
+    if (!name || nb.length > 255) throw new Error('자료명을 확인하세요.');
+    let raw; try { raw = Uint8Array.from(atob(k.value.trim()), c => c.charCodeAt(0)) } catch (e) {}
+    if (!raw || raw.length !== 32) throw new Error('키를 확인하세요.');
+    const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+    const head = new Uint8Array([70, 78, 69, 49, nb.length, ...nb]);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: head }, key, await f.files[0].arrayBuffer());
+    made = { name: name + '_' + f.files[0].name.replace(/\.zip$/i, '') + '.enc', blob: new Blob([head, iv, enc]) };
+    save.hidden = false;
+    m.textContent = '만들었습니다: ' + made.name + ' — 아래 버튼을 눌러 저장하세요.';
+  } catch (e) { m.textContent = e.message }
+  f.value = '';
+};
+</script>
