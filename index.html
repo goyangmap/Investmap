@@ -421,12 +421,13 @@ function guessField(fields,re){return fields.find(f=>re.test(f))||''}
 const NAME_RE=/장소|명칭|시설|이름|지점|대상|^name|_?nm$|title|poi/i, ADDR_RE=/주소|도로명|지번|addr|adr|location|소재/i;
 async function gatherFiles(fileList){
   const ents=[];
-  let secure=false;
+  let secure='';
+  if([...fileList].length>1&&[...fileList].some(f=>/\.enc$/i.test(f.name)))throw new Error('보호 파일(.enc)은 하나만 선택하세요');
   for(const f of [...fileList]){
-    const enc=/\.enc$/i.test(f.name);if(enc)secure=true;
+    const enc=/\.enc$/i.test(f.name);let plain=null;if(enc){const r=await AUTH.decryptFile(await f.arrayBuffer());secure=r.name;plain=r.data}
     if(enc||/\.zip$/i.test(f.name)){
       if(typeof JSZip==='undefined')throw new Error('ZIP 처리 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 shp·dbf·prj를 함께 선택하세요');
-      const z=await JSZip.loadAsync(enc?await AUTH.decryptFile(await f.arrayBuffer()):await f.arrayBuffer());
+      const z=await JSZip.loadAsync(enc?plain:await f.arrayBuffer());
       z.forEach((path,en)=>{if(!en.dir&&!/(^|\/)(__MACOSX|\._)/.test(path))ents.push({name:path.split('/').pop(),get:()=>en.async('arraybuffer')})})
     }else ents.push({name:f.name,get:()=>f.arrayBuffer()})}
   const ext=(e,x)=>e.name.toLowerCase().endsWith('.'+x);
@@ -1105,7 +1106,7 @@ async function impGo(btn){
   await wipeAll();
   const keepUF=((S.layer&&S.layer.userFields)||[]).filter(u=>!u.only).map(u=>{const c=Object.assign({},u);delete c.hidden;return c});
   S.layer=prep({name:I.g.name,sample:false,epsg:impEpsg(I),nameField:I.nameF,addrField:I.addrF,fields:I.dbf.fields,userFields:keepUF,loadedAt:Date.now(),features:feats});
-  if(secure)S.layer.secure=true;
+  if(secure)S.layer.secure=I.g.secure;
   const pm=curMeta();pm.hasLayer=true;pm.count=feats.length;pm.epsg=impEpsg(I);pm.sample=false;pm.updated=Date.now();
   if(/^(예시 업무|새 업무|업무 \d+)$/.test(pm.name))pm.name=I.g.name;
   await persist(async()=>{await putLayer(S.cur,S.layer);await idb.put('proj',pm)});

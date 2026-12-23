@@ -1,8 +1,8 @@
 /* 로그인·권한 확인. 보호 자료의 키는 메모리에만 두고 저장하지 않는다. */
-const AUTH_URL = 'https://script.google.com/macros/s/AKfycbyAoJ_Gs9TjnjnCGatu9T3FG1A9BEJ-LK9lmvMSGRqi4rApjBup43qfEAFu7NwVU2V4/exec';   // ← 권한관리용 Apps Script 웹 앱(/exec) 주소
+const AUTH_URL = 'https://script.google.com/macros/s/AKfycbxy3pTqrJYGbd26fisg0MujNRf4SA54EEHgaeFm4C2HqUsVcWFgPMJQjXWihrk547_b/exec';   // ← 권한관리용 Apps Script 웹 앱(/exec) 주소
 
 const AUTH = (() => {
-  let localKey = null, done;
+  let done;
   const ready = new Promise(r => done = r);
   const get = k => { try { return localStorage.getItem(k) || '' } catch (e) { return '' } };
   const set = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k) } catch (e) {} };
@@ -21,12 +21,20 @@ const AUTH = (() => {
   const aes = s => crypto.subtle.importKey('raw', b64(s), 'AES-GCM', false, ['encrypt', 'decrypt']);
   const dec = (key, iv, data) => crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
 
-  // 보호 자료를 열 때마다 서버에서 승인·만료 여부를 다시 확인한다.
-  async function keys() {
-    const r = await call({ action: 'key', token });
+  // 보호 자료를 열 때마다 서버에서 그 자료의 승인·만료일을 확인한다.
+  const localKeys = {};
+  async function keys(name) {
+    const r = await call({ action: 'key', token, name });
     if (!r.ok) throw new Error(r.error);
-    localKey = await aes(r.localKey);
+    localKeys[name] = await aes(r.localKey);
     return aes(r.key);
+  }
+  // .enc 형식: 'FNE1' + 자료명 길이(1바이트) + 자료명 + iv(12) + 암호문
+  function unpack(buf) {
+    const u = new Uint8Array(buf);
+    if (new TextDecoder().decode(u.slice(0, 4)) !== 'FNE1') throw new Error('예전 방식의 파일입니다. 새 encrypt.html로 다시 만들어 주세요.');
+    const n = 5 + u[4];
+    return { name: new TextDecoder().decode(u.slice(5, n)), head: u.slice(0, n), iv: u.slice(n, n + 12), data: u.slice(n + 12) };
   }
 
   function showLogin() {
@@ -75,9 +83,10 @@ const AUTH = (() => {
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden || !token) return;
     if (expired()) return logout();
+    const name = typeof S !== 'undefined' && S.layer && S.layer.secure;
     try {
-      const r = await call({ action: localKey ? 'key' : 'check', token });
-      if (!r.ok) localKey ? location.reload() : logout();
+      const r = await call(name ? { action: 'key', token, name } : { action: 'check', token });
+      if (!r.ok) name ? location.reload() : logout();
     } catch (e) {}
   });
   addEventListener('DOMContentLoaded', start);
@@ -85,18 +94,21 @@ const AUTH = (() => {
   return {
     ready, logout,
     async decryptFile(buf) {                 // encrypt.html 로 만든 .enc 파일
-      const key = await keys();
-      try { return await dec(key, buf.slice(0, 12), buf.slice(12)) }
-      catch (e) { throw new Error('파일을 열 수 없습니다. 암호화한 키가 서버의 키와 다릅니다.') }
+      const f = unpack(buf), key = await keys(f.name);
+      try {
+        const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: f.iv, additionalData: f.head }, key, f.data);
+        return { name: f.name, data };
+      } catch (e) { throw new Error('파일을 열 수 없습니다. 암호화한 키가 서버의 키와 다릅니다.') }
     },
     async seal(layer) {                      // 폰에 저장하기 전에 암호화
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, localKey, new TextEncoder().encode(JSON.stringify(layer)));
-      return { sealed: true, iv, data };
+      const name = layer.secure, iv = crypto.getRandomValues(new Uint8Array(12));
+      const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, localKeys[name], new TextEncoder().encode(JSON.stringify(layer)));
+      return { sealed: true, name, iv, data };
     },
     async open(rec) {
-      await keys();
-      return JSON.parse(new TextDecoder().decode(await dec(localKey, rec.iv, rec.data)));
+      if (!rec.name) throw new Error('예전 방식으로 불러온 업무입니다. 새 보호 파일을 다시 불러오세요.');
+      await keys(rec.name);
+      return JSON.parse(new TextDecoder().decode(await dec(localKeys[rec.name], rec.iv, rec.data)));
     }
   };
 })();
