@@ -1,5 +1,5 @@
 /* 로그인·권한 확인. 보호 자료의 키는 메모리에만 두고 저장하지 않는다. */
-const AUTH_URL = 'https://script.google.com/macros/s/AKfycbxy3pTqrJYGbd26fisg0MujNRf4SA54EEHgaeFm4C2HqUsVcWFgPMJQjXWihrk547_b/exec';   // ← 권한관리용 Apps Script 웹 앱(/exec) 주소
+const AUTH_URL = 'https://script.google.com/macros/s/AKfycbyAoJ_Gs9TjnjnCGatu9T3FG1A9BEJ-LK9lmvMSGRqi4rApjBup43qfEAFu7NwVU2V4/exec';   // ← 권한관리용 Apps Script 웹 앱(/exec) 주소
 
 const AUTH = (() => {
   let done;
