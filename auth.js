@@ -36,16 +36,22 @@ const AUTH = (() => {
     d.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#f2f3ef;color:#111;display:flex;align-items:center;justify-content:center';
     const css = 'display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;font-size:16px';
     d.innerHTML = `<form style="width:260px"><h2>고양현장노트 로그인</h2>
-      <input name="uid" placeholder="아이디" autocomplete="username" required style="${css}">
-      <input name="code" placeholder="OTP 6자리" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required style="${css}">
+      <input name="uid" placeholder="아이디" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required style="${css}">
+      <input name="pw" type="password" placeholder="비밀번호" autocomplete="current-password" required style="${css}">
+      <div hidden><p>처음 로그인입니다. 새 비밀번호를 정하세요.<br>(8자 이상, 영문+숫자)</p>
+      <input name="pw1" type="password" placeholder="새 비밀번호" autocomplete="new-password" style="${css}">
+      <input name="pw2" type="password" placeholder="새 비밀번호 확인" autocomplete="new-password" style="${css}"></div>
       <button style="${css}">로그인</button><p role="alert" style="color:#b00020"></p></form>`;
     document.body.appendChild(d);
-    const form = d.querySelector('form'), msg = d.querySelector('p');
+    const form = d.querySelector('form'), msg = d.querySelector('[role=alert]'), change = form.querySelector('div');
     form.onsubmit = async e => {
       e.preventDefault();
+      if (!change.hidden && form.pw1.value !== form.pw2.value) { msg.textContent = '새 비밀번호가 서로 다릅니다.'; return }
       msg.textContent = '확인 중…';
       try {
-        const r = await call({ action: 'login', id: form.uid.value.trim(), code: form.code.value.trim() });
+        const r = await call({ action: 'login', id: form.uid.value.trim(), password: form.pw.value,
+          newPassword: change.hidden ? '' : form.pw1.value });
+        if (r.change) change.hidden = false;
         if (!r.ok) throw new Error(r.error);
         token = r.token; set('fn_token', token);
         d.remove(); done();
