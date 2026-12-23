@@ -1,5 +1,5 @@
 /* 사용통계: 로그인 아이디 기준의 기능별 사용 횟수만 전송한다. 좌표·사진·메모 내용은 보내지 않는다. */
-const APP_VER = 'v62';
+const APP_VER = 'v64';
 
 // 로그인 토큰에서 아이디를 읽는다. 기록은 아이디별로 따로 쌓는다.
 function statToken(){try{return localStorage.getItem('fn_token')||''}catch(e){return ''}}
@@ -9,12 +9,14 @@ function statId(){
 function statLoad(){try{return JSON.parse(localStorage.getItem('fn_stat_'+statId()))||{}}catch(e){return {}}}
 function statSave(s){try{localStorage.setItem('fn_stat_'+statId(),JSON.stringify(s))}catch(e){}}
 function statDay(d){return d.toLocaleDateString('sv-SE')}
+let statT=0;
 function count(k,n=1){
   if(!statId())return;
   const s=statLoad(),day=statDay(new Date());
   s.days=s.days||{};s.days[day]=s.days[day]||{};
   s.days[day][k]=(s.days[day][k]||0)+n;
   statSave(s);
+  clearTimeout(statT);statT=setTimeout(statSend,5000);   // 기록 후 5초 뒤 전송
 }
 function statAskDept(){   // 부서는 users 시트의 값을 쓰므로 묻지 않는다
   if(!statId())return;
