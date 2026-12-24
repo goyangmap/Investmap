@@ -49,7 +49,8 @@ const AUTH = (() => {
       <div hidden><p>처음 로그인입니다. 새 비밀번호를 정하세요.<br>(8자 이상, 영문+숫자)</p>
       <input name="pw1" type="password" placeholder="새 비밀번호" autocomplete="new-password" style="${css}">
       <input name="pw2" type="password" placeholder="새 비밀번호 확인" autocomplete="new-password" style="${css}"></div>
-      <button style="${css}">로그인</button><p role="alert" style="color:#b00020"></p></form>`;
+      <button style="${css}">로그인</button><p role="alert" style="color:#b00020"></p>
+      <p style="margin:16px 0 0;text-align:center;font-size:14px;line-height:1.6;color:#555">로그인 문의: 토지정보과 공간정보팀 <a href="tel:031-8075-3009" style="color:#1a5fb4;font-weight:600;white-space:nowrap">☎ 031-8075-3009</a></p></form>`;
     document.body.appendChild(d);
     const form = d.querySelector('form'), msg = d.querySelector('[role=alert]'), change = form.querySelector('div');
     form.onsubmit = async e => {
