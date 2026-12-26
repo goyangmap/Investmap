@@ -1,5 +1,5 @@
 /* 사용통계: 로그인 아이디 기준의 기능별 사용 횟수만 전송한다. 좌표·사진·메모 내용은 보내지 않는다. */
-const APP_VER = 'v70';
+const APP_VER = 'v64';
 
 // 로그인 토큰에서 아이디를 읽는다. 기록은 아이디별로 따로 쌓는다.
 function statToken(){try{return localStorage.getItem('fn_token')||''}catch(e){return ''}}

@@ -68,7 +68,7 @@ const AUTH = (() => {
     };
   }
 
-  function logout() { try { sessionStorage.removeItem('fn_gtok') } catch (e) {} token = ''; set('fn_token', ''); location.reload() }
+  function logout() { token = ''; set('fn_token', ''); location.reload() }
 
   async function start() {
     if (token && !expired()) {
@@ -94,7 +94,6 @@ const AUTH = (() => {
 
   return {
     ready, logout,
-    api: body => call(Object.assign({}, body, { token })),   // 제한 연동 요청
     async decryptFile(buf) {                 // encrypt.html 로 만든 .enc 파일
       const f = unpack(buf), key = await keys(f.name);
       try {
