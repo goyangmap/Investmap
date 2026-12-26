@@ -257,6 +257,20 @@ body:has(#foundBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
 #exitDlg[hidden]{display:none}
 #exitDlg .dlg{border-radius:14px;max-width:360px;max-height:none}
 #exitDlg h2{font-size:18px}
+/* 구글 시트 연동 */
+#gsBar{display:flex;align-items:center;gap:2px;min-height:44px;padding:0 6px 0 max(16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--ok) 15%,var(--surface));border-bottom:1px solid var(--line);font-size:13px}
+#gsBar.bad{background:var(--accent-soft)}
+#gsBar .gt{flex:1;min-width:0;padding:5px 0;line-height:1.35}#gsBar small{display:block;color:var(--muted)}
+#gsBar button{flex:none;min-height:44px;padding:0 8px;border:0;background:transparent;font-size:13px;font-weight:700;text-decoration:underline}
+.lkcard{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px}.lkcard.on{border:2px solid var(--ok)}.lkcard.no{background:var(--accent-soft);border-color:transparent}
+.lkcard h3{margin:0 0 4px;font-size:16px}.lkcard .btn+.btn{margin-top:8px}
+.lkacc{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:8px 0;padding:6px 6px 6px 10px;border-radius:8px;background:var(--bg);font-size:13px}.lkacc span{min-width:0;overflow-wrap:anywhere}.lkacc .btn{flex:none}
+.lkchk{font-size:13.5px;margin-bottom:8px}.lkchk input{flex:none}
+.lkperm,.lkrows{list-style:none;margin:8px 0;padding:0}.lkperm li{padding:4px 0}.lkperm b{color:var(--ok);margin-right:8px}
+.lkrows li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.lkrows b{color:var(--ok);flex:none}.lkperm b.no,.lkrows b.no{color:var(--danger)}
+.lkv{width:100%;justify-content:flex-start;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 12px}.lkv small{flex:none;width:52px;color:var(--muted)}
+.pjlist li:has(.lkpj){flex-wrap:wrap}.pjlist .lkpj{flex:0 0 100%;margin-bottom:8px}
+.lkb{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:6px;color:var(--ok);background:color-mix(in srgb,var(--ok) 15%,var(--surface))}.lkb.sec{color:var(--accent);background:var(--accent-soft)}.lkb.off{color:var(--muted);background:var(--surface2)}
 </style>
 
 <div id="app">
@@ -267,6 +281,7 @@ body:has(#foundBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
       <button class="btn sm pri" data-act="openExport" id="btnExport">내보내기</button>
     </div>
   </header>
+  <div id="gsBar" role="status" hidden></div>
   <div id="vol" hidden>이 브라우저에서는 기록을 저장할 수 없어, 화면을 닫으면 사라집니다. 지금 ZIP으로 내보내 주세요.</div>
   <div class="stage">
     <section id="mapView">
@@ -313,6 +328,7 @@ body:has(#foundBar:not([hidden])) #toast{bottom:calc(200px + env(safe-area-inset
 <input type="file" id="galIn" accept="image/*" multiple hidden>
 <input type="file" id="shpIn" multiple hidden>
 <input type="file" id="layIn" multiple hidden>
+<input type="file" id="lnkIn" multiple hidden>
 <input type="file" id="xlsIn" hidden accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
 
 <script>
@@ -332,6 +348,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 </script>
 <script src="./auth.js"></script>
 <script src="./stat.js"></script>
+<script src="./gsheet.js"></script>
 <script>
 'use strict';
 /* ================= 유틸 ================= */
@@ -419,12 +436,13 @@ function parseDbf(buf,pref,hint){
   return {fields:names,rows,enc}}
 function guessField(fields,re){return fields.find(f=>re.test(f))||''}
 const NAME_RE=/장소|명칭|시설|이름|지점|대상|^name|_?nm$|title|poi/i, ADDR_RE=/주소|도로명|지번|addr|adr|location|소재/i;
+const isEnc=async f=>new TextDecoder().decode(await f.slice(0,4).arrayBuffer())==='FNE1';
 async function gatherFiles(fileList){
   const ents=[];
   let secure='';
   if([...fileList].length>1&&[...fileList].some(f=>/\.enc$/i.test(f.name)))throw new Error('보호 파일(.enc)은 하나만 선택하세요');
   for(const f of [...fileList]){
-    const enc=/\.enc$/i.test(f.name);let plain=null;if(enc){const r=await AUTH.decryptFile(await f.arrayBuffer());secure=r.name;plain=r.data}
+    const enc=/\.enc$/i.test(f.name)||await isEnc(f);let plain=null;if(enc){const r=await AUTH.decryptFile(await f.arrayBuffer());secure=r.name;plain=r.data}
     if(enc||/\.zip$/i.test(f.name)){
       if(typeof JSZip==='undefined')throw new Error('ZIP 처리 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 shp·dbf·prj를 함께 선택하세요');
       const z=await JSZip.loadAsync(enc?plain:await f.arrayBuffer());
@@ -925,7 +943,7 @@ async function addPhotos(files,pid){
 $('#camIn').addEventListener('change',e=>{const i=S.sel;if(i!=null&&e.target.files.length)addPhotos([...e.target.files],i);e.target.value=''});
 $('#galIn').addEventListener('change',e=>{const i=S.sel;if(i!=null&&e.target.files.length)addPhotos([...e.target.files],i);e.target.value=''});
 async function deleteMedia(id){
-  for(const [pid,arr] of S.media){const k=arr.findIndex(m=>m.id===id);if(k>=0){arr.splice(k,1);if(!arr.length)S.media.delete(pid)}}
+  for(const [pid,arr] of S.media){const k=arr.findIndex(m=>m.id===id);if(k>=0){arr.splice(k,1);if(!arr.length)S.media.delete(pid);GSH.mediaDel(id,pid)}}
   const u=S.urls.get(id);if(u){URL.revokeObjectURL(u);S.urls.delete(id)}
   await persist(()=>idb.del('media',id));if(S.sel!=null)renderMedia();refreshAll()}
 function findMedia(id){for(const arr of S.media.values()){const m=arr.find(x=>x.id===id);if(m)return m}return null}
@@ -942,7 +960,8 @@ function openAbout(){
     </ul>
     <h2 style="margin-top:14px;font-size:16px">유의사항</h2>
     <ul>
-      <li>조사 자료(엑셀자료 등)는 폰 안에만 저장됩니다.</li>
+      <li>"폰 저장" 업무의 조사 자료는 폰 안에만 저장됩니다. "시트 연동" 업무는 값·메모·사진이 연결한 구글 계정에 저장됩니다.</li>
+      <li>"제한 연동" 업무는 조사한 곳의 관리번호·주소·속성·메모·사진·그림 메모를 좌표를 빼고 기관 계정 시트로 보냅니다.</li>
       <li>로그인 아이디·이름·부서와 기능별 사용 횟수는 관리자에게 전송됩니다.</li>
       <li>공개제한 자료와 인증키는 외부에 올리거나 공유하지 마세요.</li>
     </ul>
@@ -1011,12 +1030,12 @@ function buildFeatures(I){
 function openImport(){
   IMP=null;$('#toast').classList.remove('on');
   openModal(`<div class="dlg"><h2>조사점 불러오기</h2>
-  <p class="muted">조사할 장소가 담긴 점 shp입니다. .shp .dbf .prj 파일을 한꺼번에 선택하거나, 이 파일들을 묶은 ZIP 하나를 선택하세요. 파일은 이 기기의 브라우저 안에서만 읽고 외부로 보내지 않습니다.</p>
+  <div class="lkcard"><h3>폰에 저장</h3><p class="muted">이 폰에만 저장하고 외부로 보내지 않습니다. 점 shp(.shp .dbf .prj 함께 또는 ZIP 하나)나 장소명·주소·좌표가 있는 엑셀(.xlsx)·CSV를 고르세요.</p>
   <button class="btn pri" style="width:100%" data-act="pickShp">shp 파일 선택</button>
-  <p class="muted" style="margin:14px 0 6px">또는 엑셀(.xlsx)·CSV 표에 장소명, 주소, 좌표가 있으면 표로 불러올 수 있습니다.</p>
-  <button class="btn pri" style="width:100%" data-act="pickXls">엑셀·CSV 파일 선택</button>
-  <button class="btn sm" style="margin-top:8px" data-act="xlsTpl">엑셀용 양식(CSV) 받기</button>
-  <button class="btn sm" style="margin-top:8px" data-act="openKey">지적도 인증키 설정</button>
+  <button class="btn pri" style="width:100%" data-act="pickXls">엑셀·CSV 파일 선택</button></div>
+  ${GSH.card()}
+  <button class="btn sm" data-act="xlsTpl">엑셀용 양식(CSV) 받기</button>
+  <button class="btn sm" data-act="openKey">지적도 인증키 설정</button>
   <div id="impBody"></div>
   <div id="impMerge" style="margin-top:10px"></div>
   <div class="row"><button class="btn" data-act="close">닫기</button><button class="btn ok" id="impGo" data-act="impGo" disabled>불러오기</button></div></div>`)}
@@ -1071,7 +1090,7 @@ function splitNew(feats){
 const hasExisting=()=>!!(S.layer&&!S.layer.sample&&S.layer.features&&S.layer.features.length);
 function updMerge(I,feats){
   const box=$('#impMerge'),go=$('#impGo');if(!box||!go)return;
-  if(I.g&&I.g.secure){box.innerHTML='<p class="muted">보호 파일은 새 업무로 불러옵니다.</p>';I.merge=false;go.textContent='새 업무로 불러오기';return}
+  if((I.g&&I.g.secure)||I.link){box.innerHTML=`<p class="muted">${I.link?(I.g.secure?'보호 파일입니다. 새 업무로 불러온 뒤 좌표를 빼고 연동합니다.':'새 업무로 불러오고 구글 시트와 연결합니다.'):'보호 파일은 새 업무로 불러옵니다.'}</p>`;I.merge=false;go.textContent=I.link?(I.g.secure?'불러오고 제한 연동 확인':I.gsrc?'시트 연결하기':'시트 만들기'):'새 업무로 불러오기';return}
   if(!hasExisting()){box.innerHTML='';I.merge=false;return}
   if(I.merge==null)I.merge=true;
   const r=splitNew(feats),n=S.layer.features.length;
@@ -1090,16 +1109,17 @@ async function doMerge(I,feats){
   L.fields=[...new Set([...(L.fields||[]),...((I.dbf&&I.dbf.fields)||[])])];L.loadedAt=Date.now();
   const pm=curMeta();pm.count=L.features.length;pm.updated=Date.now();
   await persist(async()=>{await putLayer(S.cur,L);await idb.put('proj',pm)});
-  closeModal();refreshAll();setTab('map');
+  GSH.touch();closeModal();refreshAll();setTab('map');
   toast(`새 점 ${r.add.length.toLocaleString()}곳을 추가했습니다 (중복 ${r.dup.toLocaleString()}곳 제외, 전체 ${L.features.length.toLocaleString()}곳)`,5000)}
 async function wipeAll(){
+  if(await GSH.unlink())toast('시트 연동을 해제했습니다. 구글 시트에 있는 내용은 그대로 남습니다',4200);
   S.media.forEach(arr=>arr.forEach(m=>{const u=S.urls.get(m.id);if(u)URL.revokeObjectURL(u)}));
   S.urls.clear();S.media.clear();S.recs.clear();S.sel=null;$('#sheet').hidden=true;
   const pj=S.cur;await persist(async()=>{await idb.delBy('rec2','proj',pj);await idb.delBy('media','proj',pj)});touchProj()}
 async function impGo(btn){
   const I=IMP;if(!I)return;const feats=buildFeatures(I);if(!feats.length){toast('불러올 점이 없습니다');return}
   const secure=!!(I.g&&I.g.secure);
-  if(secure){const m=newProjMeta(I.g.name);S.projs.push(m);await persist(()=>idb.put('proj',m));await loadProject(m.id)}
+  if(secure||I.link){const m=newProjMeta(I.g.name);S.projs.push(m);await persist(()=>idb.put('proj',m));await loadProject(m.id)}
   if(hasExisting()&&I.merge!==false){await doMerge(I,feats);return}
   const anyData=S.recs.size>0||S.media.size>0,mine=!!(S.layer&&S.layer.features.some(isChanged));
   if((mine||(anyData&&!(S.layer&&S.layer.sample)))&&!I.confirmWipe){I.confirmWipe=true;btn.textContent='기존 기록을 지우고 불러오기 (한 번 더)';return}
@@ -1110,7 +1130,7 @@ async function impGo(btn){
   const pm=curMeta();pm.hasLayer=true;pm.count=feats.length;pm.epsg=impEpsg(I);pm.sample=false;pm.updated=Date.now();
   if(/^(예시 업무|새 업무|업무 \d+)$/.test(pm.name))pm.name=I.g.name;
   await persist(async()=>{await putLayer(S.cur,S.layer);await idb.put('proj',pm)});
-  closeModal();refreshAll();setTab('map');fit();toast(`${feats.length.toLocaleString()}곳을 불러왔습니다`)}
+  closeModal();refreshAll();setTab('map');fit();toast(`${feats.length.toLocaleString()}곳을 불러왔습니다`);if(I.link)GSH.after(I)}
 $('#shpIn').addEventListener('change',e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)onShpPicked(fs)});
 
 /* ================= 엑셀·CSV 불러오기 ================= */
@@ -1158,20 +1178,23 @@ const LAT_RE=/위도|^lat|latitude/i,LNG_RE=/경도|^lon|^lng|longitude/i,X_RE=/
 async function onXlsPicked(file){
   const body=$('#impBody');if(!body)return;body.innerHTML='<p class="muted">읽는 중…</p>';
   try{
+    if(await isEnc(file))throw new Error('보호 파일입니다. shp 파일 선택으로 불러오세요');
     if(/\.xls$/i.test(file.name))throw new Error('.xls(구형 엑셀)은 읽을 수 없습니다. 엑셀에서 "다른 이름으로 저장"을 눌러 .xlsx 또는 CSV로 저장한 뒤 다시 선택하세요');
     const buf=await file.arrayBuffer();
     const raw=/\.(xlsx|xlsm)$/i.test(file.name)?await parseXlsx(buf):parseCsv(decodeText(buf));
+    IMP=tableFrom(raw,file.name.replace(/\.[^.]+$/,''));renderTbl()
+  }catch(e){IMP=null;body.innerHTML=`<p class="err">${esc(e.message||e)}</p>`;const g=$('#impGo');if(g)g.disabled=true}}
+function tableFrom(raw,name){
     const hi=raw.findIndex(r=>r.filter(v=>v).length>0);if(hi<0)throw new Error('내용이 없는 파일입니다');
     const n=Math.max(...raw.slice(hi,hi+50).map(r=>r.length)),seen={},H=[];
     for(let k=0;k<n;k++){let h=String(raw[hi][k]||'').trim()||'열'+(k+1);if(seen[h])h+='_'+(++seen[h]);else seen[h]=1;H.push(h)}
     const rn=[],rows=raw.slice(hi+1).map((r,k)=>({r:H.map((_,j)=>String(r[j]==null?'':r[j]).trim()),n:hi+2+k})).filter(o=>o.r.some(v=>v)).slice(0,20000).map(o=>(rn.push(o.n),o.r));
     if(!rows.length)throw new Error('제목 줄 아래에 데이터가 없습니다. 첫 줄은 열 이름(장소명, 주소 …)이어야 합니다');
-    const I={kind:'table',g:{name:file.name.replace(/\.[^.]+$/,'')},dbf:{fields:H,rows:[],enc:''},headers:H,rows,rowNo:rn,why:[],reasons:[],epsg:5186,nameF:'',addrF:'',latF:'',lngF:'',xF:'',yF:'',mode:'addr',geo:null,geoN:0};
+    const I={kind:'table',g:{name},dbf:{fields:H,rows:[],enc:''},headers:H,rows,rowNo:rn,why:[],reasons:[],epsg:5186,nameF:'',addrF:'',latF:'',lngF:'',xF:'',yF:'',mode:'addr',geo:null,geoN:0};
     I.nameF=guessField(H,NAME_RE)||H.find(h=>/명$/.test(h)&&!/시도|시군구|기관|도로명|지번/.test(h))||H[0];I.addrF=guessField(H,ADDR_RE);
     I.latF=guessField(H,LAT_RE);I.lngF=guessField(H,LNG_RE);I.xF=guessField(H,X_RE);I.yF=guessField(H,Y_RE);
     if(I.latF&&I.lngF)I.mode='ll';else if(I.xF&&I.yF){I.mode='xy';const v=parseNum(rows[0][H.indexOf(I.xF)]);if(v>100&&v<200)I.mode='ll',I.latF=I.yF,I.lngF=I.xF}else I.mode='addr';
-    IMP=I;renderTbl()
-  }catch(e){IMP=null;body.innerHTML=`<p class="err">${esc(e.message||e)}</p>`;const g=$('#impGo');if(g)g.disabled=true}}
+    return I}
 function parseNum(v){if(v==null)return NaN;const n=parseFloat(String(v).replace(/[,\s]/g,''));return isFinite(n)?n:NaN}
 function impEpsg(I){return I.kind==='table'&&I.mode!=='xy'?4326:I.epsg}
 function buildTable(I){
@@ -1184,7 +1207,7 @@ function buildTable(I){
     else{const g=I.geo&&I.geo[ri];if(g){lng=g[0];lat=g[1];x=lng;y=lat}else why=(I.why&&I.why[ri])||'위치를 아직 찾지 않음'}
     if(!isFinite(lng)||!isFinite(lat)||Math.abs(lat)>90||Math.abs(lng)>180){I.skipped++;I.reasons[ri]=why||'좌표가 올바른 범위를 벗어남(좌표계 확인)';if(I.failed.length<12)I.failed.push((ni>=0&&r[ni])||(ai>=0&&r[ai])||'행 '+(ri+2));return}
     const at={};H.forEach((h,k)=>at[h]=r[k]);
-    out.push({i:out.length,name:(ni>=0&&r[ni])||'지점 '+(out.length+1),addr:ai>=0?r[ai]:'',x,y,lng,lat,attrs:at})});
+    out.push({i:out.length,name:(ni>=0&&r[ni])||'지점 '+(out.length+1),addr:ai>=0?r[ai]:'',x,y,lng,lat,attrs:at});if(I.gsrc)out[out.length-1].ri=ri});
   return out}
 function renderTbl(){
   const I=IMP,body=$('#impBody');if(!I||I.kind!=='table'||!body)return;
@@ -1413,7 +1436,7 @@ async function expSecure(){
   if(!list.length){msg.textContent='내보낼 사진·메모가 없습니다.';return}
   btn.disabled=true;
   try{
-    const zip=new JSZip(),rows=[['순번','관리번호','메모','사진수','그림수','폴더'].map(csvCell).join(',')];
+    const zip=new JSZip(),rows=[['순번','임시번호','관리번호','메모','사진수','그림수','폴더'].map(csvCell).join(',')];
     for(const f of list){
       const no=key&&f.attrs?String(f.attrs[key]==null?'':f.attrs[key]):'';
       const folder=pad(f.i+1,3)+(no?'_'+safeName(no):''),ph=mediaOf(f.i,'photo'),dr=mediaOf(f.i,'draw'),memo=memoOf(f.i);
@@ -1422,7 +1445,7 @@ async function expSecure(){
           const b=await shrink(arr[k].blob);   // 다시 저장해 사진 속 위치정보를 남기지 않는다
           zip.file(`${folder}/${label}_${pad(k+1)}.jpg`,b,{createFolders:false})}
       if(memo.trim())zip.file(`${folder}/메모.txt`,'\uFEFF'+memo.replace(/\r?\n/g,'\r\n'),{createFolders:false});
-      rows.push([f.i+1,no,memo,ph.length,dr.length,folder].map(csvCell).join(','))}
+      rows.push([f.i+1,await GSH.secNo(f),no,memo,ph.length,dr.length,folder].map(csvCell).join(','))}
     zip.file('기록목록.csv','\uFEFF'+rows.join('\r\n'));
     const d=new Date(),stamp=`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
     await saveBlob(`고양현장노트_보호업무_${stamp}.zip`,await zip.generateAsync({type:'blob',compression:'STORE'}));
@@ -1799,7 +1822,7 @@ function openKey(){
 /* ================= 업무 (여러 조사 업무 관리) ================= */
 const curMeta=()=>S.projs.find(p=>p.id===S.cur);
 let touchT=0;
-function touchProj(){const m=curMeta();if(!m)return;m.updated=Date.now();clearTimeout(touchT);touchT=setTimeout(()=>persist(()=>idb.put('proj',m)),800)}
+function touchProj(){const m=curMeta();if(!m)return;GSH.touch();m.updated=Date.now();clearTimeout(touchT);touchT=setTimeout(()=>persist(()=>idb.put('proj',m)),800)}
 function newProjMeta(name){return {id:uid(),name,created:Date.now(),updated:Date.now(),hasLayer:false,count:0,epsg:5186,sample:false}}
 const fmtDate=t=>{const d=new Date(t||Date.now());return (d.getMonth()+1)+'/'+d.getDate()};
 async function migrateLegacy(){
@@ -1819,7 +1842,7 @@ async function loadProject(id){
     if(pm&&pm.hasLayer&&!S.volatile){stored=await idb.get('kv','layer:'+id);if(stored&&stored.sealed)stored=await AUTH.open(stored)}
   }catch(e){toast(e.message||'이 업무를 열 수 없습니다',5000);return false}
   S.media.forEach(a=>a.forEach(m=>{const u=S.urls.get(m.id);if(u)URL.revokeObjectURL(u)}));
-  S.urls.clear();S.media.clear();S.recs.clear();S.sel=null;$('#sheet').hidden=true;hideInfo();S.layer=null;S.cur=id;
+  S.urls.clear();S.media.clear();S.recs.clear();S.sel=null;$('#sheet').hidden=true;hideInfo();S.layer=null;S.cur=id;await GSH.open(id);
   const meta=curMeta();
   if(S.volatile)return;
   try{
@@ -1846,7 +1869,7 @@ function openProjects(){
 async function renderProjects(){
   const ul=$('#pjList');if(!ul)return;
   const list=[...S.projs].sort((a,b)=>(b.updated||0)-(a.updated||0));
-  ul.innerHTML=list.map(p=>`<li class="${p.id===S.cur?'on':''}"><button class="pj" data-act="pjOpen" data-id="${p.id}"><span><b>${esc(p.name)}</b> ${p.id===S.cur?'<span class="badge">사용 중</span>':''}</span><small id="pjs-${p.id}">${p.hasLayer?p.count.toLocaleString()+'곳':'조사점 없음'}</small></button><button class="btn sm" data-act="pjRename" data-id="${p.id}">이름</button><button class="btn sm danger" data-act="pjDel" data-id="${p.id}">삭제</button></li>`).join('');
+  ul.innerHTML=list.map(p=>`<li class="${p.id===S.cur?'on':''}"><button class="pj" data-act="pjOpen" data-id="${p.id}"><span><b>${esc(p.name)}</b> ${p.id===S.cur?'<span class="badge">사용 중</span>':''} ${GSH.badge(p)}</span><small id="pjs-${p.id}">${p.hasLayer?p.count.toLocaleString()+'곳':'조사점 없음'}</small></button><button class="btn sm" data-act="pjRename" data-id="${p.id}">이름</button><button class="btn sm danger" data-act="pjDel" data-id="${p.id}">삭제</button>${GSH.projRow(p)}</li>`).join('');
   for(const p of list){
     let ph=0,mm=0;
     try{if(p.id===S.cur){S.media.forEach(a=>ph+=a.length);S.recs.forEach(r=>{if((r.memo||'').trim())mm++})}
@@ -1889,7 +1912,7 @@ function flushLayer(){
   clearTimeout(layerT);const d=layerDirty;layerDirty=null;if(!d)return Promise.resolve();
   return persist(async()=>{await putLayer(d.pid,d.L);if(d.meta)await idb.put('proj',d.meta)})}
 function saveLayer(later){
-  const L=S.layer,m=curMeta();if(!L||!m)return;
+  const L=S.layer,m=curMeta();if(!L||!m)return;GSH.touch();
   m.hasLayer=true;m.count=L.features.length;m.epsg=L.epsg;m.updated=Date.now();
   layerDirty={L,pid:S.cur,meta:m};clearTimeout(layerT);
   if(later)layerT=setTimeout(flushLayer,600);else return flushLayer()}
@@ -1954,7 +1977,7 @@ async function ptDelete(btn){
   if(btn.dataset.armed!=='1'){btn.dataset.armed='1';btn.textContent=f.added?'사진·메모도 삭제 (한 번 더)':'삭제 확인 (한 번 더)';
     setTimeout(()=>{if(btn.isConnected){btn.dataset.armed='';btn.textContent='점 삭제'}},3500);return}
   saveMemoNow();
-  if(f.added){S.sel=null;$('#sheet').hidden=true;await dropRecords(f.i);S.layer.features=S.layer.features.filter(x=>x!==f);pruneFields(S.layer);await saveLayer();refreshAll();count('del');toast('추가했던 점을 삭제했습니다')}
+  if(f.added){S.sel=null;$('#sheet').hidden=true;await dropRecords(f.i);GSH.ptGone(f);S.layer.features=S.layer.features.filter(x=>x!==f);pruneFields(S.layer);await saveLayer();refreshAll();count('del');toast('추가했던 점을 삭제했습니다')}
   else{f.deleted=Date.now();await saveLayer();renderSheet();refreshAll();count('del');toast('삭제 표시했습니다. 원본 파일은 바뀌지 않습니다')}}
 async function ptRestore(){const f=featureOf(S.sel);if(!f)return;saveMemoNow();delete f.deleted;await saveLayer();renderSheet();refreshAll()}
 async function ptOrigin(){const f=featureOf(S.sel);if(!f||!f.orig)return;saveMemoNow();Object.assign(f,f.orig);prep({features:[f]});delete f.orig;delete f.moved;clearAutoAddr(f);await saveLayer();renderSheet();refreshAll();centerOn(f);toast('원래 위치로 되돌렸습니다')}
@@ -2069,7 +2092,7 @@ function openFields(editId){
   ${u?'':'<div class="field"><label>어디에 만들까요</label><div class="seg"><button data-act="fdScope" data-s="one" aria-pressed="true">이 점에만</button><button data-act="fdScope" data-s="all" aria-pressed="false">모든 점</button></div></div>'}
   <button class="btn pri" style="width:100%" data-act="fdSave">${u?'수정 저장':'항목 추가'}</button>
   <div class="row"><button class="btn" data-act="fdDone">닫기</button></div></div>`)}
-const RESERVED=['번호','작업구분','장소명','주소','지번주소','위도','경도','X','Y','좌표계','메모','사진수','그림수','사진파일','최종수정'];
+const RESERVED=['앱번호','사진링크','수정자','수정시각','번호','작업구분','장소명','주소','지번주소','위도','경도','X','Y','좌표계','메모','사진수','그림수','사진파일','최종수정'];
 function fdScope(btn){if(!FD)return;FD.scope=btn.dataset.s;btn.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))}
 async function fdSave(){
   const name=($('#fdName').value||'').trim(),type=$('#fdType').value;
@@ -2205,7 +2228,7 @@ document.addEventListener('click',async e=>{
       if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='삭제 확인';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='삭제'}},3500);break}
       if(S.volatile){toast('이 브라우저에서는 삭제할 수 없습니다');break}
       const id=b.dataset.id;
-      await persist(async()=>{await idb.delBy('rec2','proj',id);await idb.delBy('media','proj',id);await idb.del('kv','layer:'+id);await idb.del('proj',id)});
+      await persist(async()=>{await idb.delBy('rec2','proj',id);await idb.delBy('media','proj',id);await idb.del('kv','layer:'+id);await GSH.drop(id);await idb.del('proj',id)});
       S.projs=S.projs.filter(p=>p.id!==id);
       if(id===S.cur){if(!S.projs.length){const m=newProjMeta('업무 1');S.projs.push(m);await persist(()=>idb.put('proj',m))}
         await openAny();refreshAll();fit()}
